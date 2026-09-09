@@ -322,6 +322,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description Every failure on this API has this shape. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -800,6 +809,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description Every failure on this API has this shape. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
             };
         };
         /**
@@ -1034,6 +1052,12 @@ export interface paths {
          *         does not offer is a 422 rather than a quiet substitution. `insight_id` is the
          *         reading the person was shown before deciding, and it is recorded with the
          *         resume so the two can be looked at together afterwards.
+         *
+         *         **A reading answers once.** A second request carrying an `insight_id` that
+         *         already produced a resume is refused with 409 and the id of that resume,
+         *         rather than charged: a double-click, a refreshed tab and a retried request
+         *         all look like this, and each of them would spend a credit on a decision
+         *         somebody made once.
          */
         post: {
             parameters: {
@@ -1068,6 +1092,15 @@ export interface paths {
                 };
                 /** @description Every failure on this API has this shape. */
                 402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2066,6 +2099,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/healthz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liveness
+         * @description Is this process up and serving? The cheapest route here: no session, no
+         *         database, no model — a check that touched Postgres would turn a slow query
+         *         into a restart loop, which is the outage a health check exists to prevent.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What the health check answers. Deliberately says nothing about state. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Liveness"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2487,20 +2561,11 @@ export interface components {
              * @default
              */
             arrangement: string;
-            /** Gaps */
-            gaps?: components["schemas"]["SkillGap"][];
-            /**
-             * Match Summary
-             * @default
-             */
-            match_summary: string;
             /**
              * Seniority
              * @default
              */
             seniority: string;
-            /** Strengths */
-            strengths?: string[];
             /**
              * Summary
              * @default
@@ -2551,11 +2616,6 @@ export interface components {
              * @default
              */
             created_at: string;
-            /**
-             * Gaps
-             * @description What the posting asks for that the profile does not show, and why it is worth closing.
-             */
-            gaps?: components["schemas"]["SkillGap"][];
             /** Id */
             id: number;
             /**
@@ -2569,17 +2629,6 @@ export interface components {
              * @default
              */
             link: string;
-            /**
-             * Match Score
-             * @description Fit against the profile, 0 to 10.
-             * @default 0
-             */
-            match_score: number;
-            /**
-             * Match Summary
-             * @default
-             */
-            match_summary: string;
             /**
              * Pay Currency
              * @default
@@ -2626,8 +2675,6 @@ export interface components {
              * @default
              */
             seniority: string;
-            /** Strengths */
-            strengths?: string[];
             /**
              * Summary
              * @default
@@ -2635,6 +2682,22 @@ export interface components {
             summary: string;
             /** Title */
             title: string;
+        };
+        /**
+         * Liveness
+         * @description What the health check answers. Deliberately says nothing about state.
+         */
+        Liveness: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "ok";
+            /**
+             * Version
+             * @description The build serving this request.
+             */
+            version: string;
         };
         /**
          * PasswordChangeRequest
@@ -3079,6 +3142,23 @@ export interface components {
              * @description Empty when everything in the resume is backed by the profile.
              */
             findings?: components["schemas"]["FidelityFindingModel"][];
+            /**
+             * Gaps
+             * @description What the posting asks for that the profile does not show, and why it is worth closing.
+             */
+            gaps?: components["schemas"]["SkillGap"][];
+            /**
+             * Match Score
+             * @description How the profile fits this posting, 0 to 10. It used to come back from the cheap posting reading; it is decided by the generation now, because judging a candidate needs their profile in the prompt and that call runs for free on every keystroke of a pasted advert.
+             * @default 0
+             */
+            match_score: number;
+            /**
+             * Match Summary
+             * @description One sentence on why that score.
+             * @default
+             */
+            match_summary: string;
             /** Projects */
             projects?: {
                 [key: string]: unknown;
@@ -3099,6 +3179,11 @@ export interface components {
             skills?: {
                 [key: string]: string;
             }[];
+            /**
+             * Strengths
+             * @description Up to four things the profile already covers that this posting asks for.
+             */
+            strengths?: string[];
             /**
              * Summary
              * @default
