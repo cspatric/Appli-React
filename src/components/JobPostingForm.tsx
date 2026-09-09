@@ -128,12 +128,21 @@ export function JobPostingForm({
         placeholder={t('form.textPlaceholder')}
       />
 
+      {/* Both settle with the posting text.
+          The language genuinely has to: the reading is written in the résumé's
+          language, so changing it here buys another one of the same advert —
+          the same argument that made the text read-only.
+          The extra instruction does not: it is only read at generation time,
+          and the moment somebody thinks of one is right after seeing what the
+          vacancy asks for. It is locked because the flow locks together, and
+          that is the half worth reconsidering. Going back reopens both. */}
       <div className="pair">
         <div>
           <label htmlFor="language">{t('form.resumeLanguage')}</label>
           <select
             id="language"
             value={language}
+            disabled={read}
             onChange={(event) => onLanguage(event.target.value as GenerationRequest['language'])}
           >
             {LANGUAGES.map((option) => (
@@ -151,6 +160,7 @@ export function JobPostingForm({
             id="notes"
             type="text"
             value={notes}
+            readOnly={read}
             onChange={(event) => setNotes(event.target.value)}
             placeholder={t('form.notesPlaceholder')}
           />

@@ -1202,6 +1202,18 @@ input[type='tel'], input[type='number'], input[type='search'] {
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   font: inherit; resize: vertical;
 }
+/* Settled, not broken. Once the model has read the advert these three hold
+   still — the reading describes this text, in this language — and they have to
+   look deliberate rather than like a form that failed to load. Dimmed ink and
+   the cursor a reader expects; the fill stays, so the words are still readable,
+   which is the point of leaving them on screen at all. */
+textarea[readonly], input[readonly], select:disabled {
+  color: var(--ink-soft); cursor: default; opacity: 1;
+}
+textarea[readonly]:focus, input[readonly]:focus, select:disabled:focus {
+  border-color: var(--pane-edge-soft); background: var(--on-card);
+}
+
 textarea:focus, input:focus, select:focus {
   outline: none;
   border-color: rgba(124, 58, 237, .4);
