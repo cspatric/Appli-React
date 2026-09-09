@@ -48,6 +48,20 @@ interface Props {
 export function ResumeResult({ resume, onAddToRoadmap }: Props) {
   const { content } = resume;
 
+  /*
+   * Whether this résumé carries a reading of how it lands against the posting.
+   *
+   * Not `match_score > 0`, which was the old test and conflates two different
+   * things: a résumé generated before any of this existed, and a reading whose
+   * honest answer is zero — "a different field" is a score, and the one where
+   * the list of what is missing matters most. Any of the three fields being
+   * present means a model was asked; none of them means an old record.
+   */
+  const reviewed =
+    (content.match_score ?? 0) > 0 ||
+    (content.match_summary ?? '').length > 0 ||
+    (content.gaps ?? []).length > 0;
+
 
   return (
     <div className="grid">
@@ -95,7 +109,7 @@ export function ResumeResult({ resume, onAddToRoadmap }: Props) {
           better — and stacked, the second was below the fold on the screen
           where somebody is deciding what to go and learn. */}
       <div className="result-split">
-      {(content.match_score ?? 0) > 0 && (
+      {reviewed && (
         <section className="card glass">
           <div className="card-head">
             {/* No "read by <model>": which provider answered is this
@@ -112,7 +126,19 @@ export function ResumeResult({ resume, onAddToRoadmap }: Props) {
         </section>
       )}
 
-      {(content.gaps ?? []).length > 0 && (
+      {/* Drawn on the same condition as the score beside it, and not on whether
+          the list came back with anything in it.
+
+          Keyed on the list, this was the half of the row that vanished: the
+          model is asked for the two together, and when it answered with a score
+          and no gaps — which it was free to do, the field was optional in the
+          schema until now — the page showed the flattering half and left an
+          empty column where "what am I missing" belongs. Which is the question
+          somebody opens this screen to answer.
+
+          An empty list is an answer, and `SkillGaps` has always known how to
+          say it. It simply could never be reached from here. */}
+      {reviewed && (
         <section className="card glass">
           <div className="card-head">
             <h2>O que a vaga pede e você ainda não tem</h2>
