@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <!-- `viewport-fit=cover` so the page reaches under a notch and the safe-area
+         insets in styles.css have something to report. Deliberately no
+         `maximum-scale` or `user-scalable=no`: those stop the zoom-on-focus by
+         taking pinch-zoom away from everybody, which is a worse trade than the
+         real fix — form controls at 16px, which is the size iOS stops zooming
+         at. That lives in styles.css, under the touch block. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- The strip above the page, which should be the top bar's colour and not
+         the brand's: the ground is white paper. -->
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="Cole o anúncio de uma vaga e leia o currículo montado para ela." />
+    <title>Appli</title>
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- iOS reads none of the manifest. Installing from Safari's share sheet
+         uses these three instead: the icon, the standalone flag, and a status
+         bar that takes the page's own colour. -->
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Appli" />
+    <meta name="mobile-web-app-capable" content="yes" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
