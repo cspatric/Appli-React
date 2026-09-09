@@ -104,26 +104,11 @@ export function ResumeResult({ resume, onAddToRoadmap }: Props) {
             <h2>O quanto isto responde à vaga</h2>
           </div>
 
-          <div className="match-block">
-            <MatchRing score={content.match_score ?? 0} summary={content.match_summary ?? ''} />
-
-            <div className="match-side">
-              {(content.strengths ?? []).length > 0 && (
-                <>
-                  <h3>O que pesa a seu favor</h3>
-                  <ul className="insight-list good">
-                    {(content.strengths ?? []).map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              <p className="faint" style={{ marginTop: 12 }}>
-                O número compara o seu perfil com o que este anúncio pede. Não é uma nota do seu
-                currículo, e ninguém do outro lado o vê.
-              </p>
-            </div>
-          </div>
+          {/* The number and the sentence, and nothing else. The strengths list
+              and the paragraph explaining what the number is not were both in
+              here, which made the left half of this row three things while the
+              right half was one. */}
+          <MatchRing score={content.match_score ?? 0} summary={content.match_summary ?? ''} />
         </section>
       )}
 

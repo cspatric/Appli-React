@@ -1163,12 +1163,12 @@ describe('gerar currículo', () => {
 
     expect(box).toHaveValue('x'.repeat(60));
 
-    // The language settles with it, and for the same reason: the reading is
-    // written in the résumé's language, so changing it buys another reading of
-    // the same advert. The extra instruction settles too — it does not have to,
-    // it is only read when generating, but the step locks as one.
-    expect(screen.getByLabelText('Idioma do currículo')).toBeDisabled();
-    expect(screen.getByLabelText(/Pedido adicional/)).toHaveAttribute('readonly');
+    // The other two do NOT settle here. They are answers about the document
+    // somebody is about to ask for, and the moment they decide them is right
+    // after reading what the vacancy wants — asking for it in Portuguese, or
+    // adding "lean on the observability work". They fix when it is generated.
+    expect(screen.getByLabelText('Idioma do currículo')).toBeEnabled();
+    expect(screen.getByLabelText(/Pedido adicional/)).not.toHaveAttribute('readonly');
   });
 
   it('sends the layout and the reading it was decided from', async () => {
@@ -1208,6 +1208,40 @@ describe('gerar currículo', () => {
     const spent = await form.findByRole('button', { name: 'Currículo gerado' });
     expect(spent).toBeDisabled();
     expect(generate).toHaveBeenCalledTimes(1);
+
+    // And what the résumé was asked for fixes with it: the language and the
+    // extra instruction described a document that now exists.
+    expect(form.getByLabelText('Idioma do currículo')).toBeDisabled();
+    expect(form.getByLabelText(/Pedido adicional/)).toHaveAttribute('readonly');
+  });
+
+  it('puts the score in one card and what is missing in the one beside it', async () => {
+    // Two halves of one answer: how well this lands, and what would make the
+    // next one land better. The left card used to hold three things — the ring,
+    // the strengths list and a paragraph about what the number is not — while
+    // the right held one.
+    withApi();
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'resume').mockResolvedValue(resume());
+    const user = userEvent.setup();
+
+    render(<App />);
+    const form = await goToForm(user, 'Compacto');
+    await paste(user);
+    await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
+
+    const score = within(
+      (await screen.findByRole('heading', { name: /O quanto isto responde/ })).closest('section')!,
+    );
+    expect(score.getByText('O trabalho com Python bate.')).toBeInTheDocument();
+    expect(score.queryByText(/pesa a seu favor/)).not.toBeInTheDocument();
+
+    // And beside it, the missing skills, each with a way onto the roadmap.
+    const missing = within(
+      screen.getByRole('heading', { name: /você ainda não tem/ }).closest('section')!,
+    );
+    expect(missing.getByText('Kubernetes')).toBeInTheDocument();
+    expect(missing.getByRole('button', { name: 'Adicionar ao roadmap' })).toBeInTheDocument();
   });
 
   it('charts where the vacancy fits, above the page it is about', async () => {

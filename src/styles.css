@@ -1060,8 +1060,6 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
 
 /* --- The match, as a ring --- */
 
-.match-block { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; }
-@media (max-width: 720px) { .match-block { grid-template-columns: minmax(0, 1fr); } }
 
 .match-ring { position: relative; display: grid; justify-items: center; }
 .ring-track { stroke: var(--surface-sunken); }
@@ -1078,7 +1076,6 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
 .ring-middle b.fair { color: #8a5a06; }
 .ring-middle b.poor { color: #a5122e; }
 .ring-note { font-size: 13px; text-align: center; max-width: 30ch; margin-top: 10px; }
-.match-side h3 { color: var(--ink-faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 
 /* --- What is missing --- */
 

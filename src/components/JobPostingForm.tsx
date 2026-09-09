@@ -81,6 +81,9 @@ export function JobPostingForm({
   // in which case waiting would mean never.
   const unread = reading.possible && reading.insight === null;
   const read = reading.insight !== null;
+  // What the résumé is being asked for is fixed once it has been asked for —
+  // and not before. See the fields below.
+  const settled = busy || answered;
   // `answered` is the one that costs money to get wrong. The others are "not
   // ready yet"; this one is "already done, and pressing again would spend a
   // second credit on the same decision". The server refuses it too — a disabled
@@ -128,21 +131,20 @@ export function JobPostingForm({
         placeholder={t('form.textPlaceholder')}
       />
 
-      {/* Both settle with the posting text.
-          The language genuinely has to: the reading is written in the résumé's
-          language, so changing it here buys another one of the same advert —
-          the same argument that made the text read-only.
-          The extra instruction does not: it is only read at generation time,
-          and the moment somebody thinks of one is right after seeing what the
-          vacancy asks for. It is locked because the flow locks together, and
-          that is the half worth reconsidering. Going back reopens both. */}
+      {/* These two settle when the résumé is generated, not when the advert is
+          read — which is later than the text beside them, and deliberately.
+          Both are answers about the document somebody is about to ask for, and
+          the moment they are decided is the moment they think of them: right
+          after reading what the vacancy wants. Changing the language does
+          re-read the advert, which is a cheap call and the honest cost of
+          asking for the résumé in another language. */}
       <div className="pair">
         <div>
           <label htmlFor="language">{t('form.resumeLanguage')}</label>
           <select
             id="language"
             value={language}
-            disabled={read}
+            disabled={settled}
             onChange={(event) => onLanguage(event.target.value as GenerationRequest['language'])}
           >
             {LANGUAGES.map((option) => (
@@ -160,7 +162,7 @@ export function JobPostingForm({
             id="notes"
             type="text"
             value={notes}
-            readOnly={read}
+            readOnly={settled}
             onChange={(event) => setNotes(event.target.value)}
             placeholder={t('form.notesPlaceholder')}
           />
