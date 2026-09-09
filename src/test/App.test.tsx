@@ -53,6 +53,20 @@ async function onProfilePage(section: string, trail = 'Trilha') {
   return within(crumbs).getByText(section);
 }
 
+/**
+ * Opens the preferences menu in the top bar.
+ *
+ * Language, theme, help and the way out live behind one control now, so every
+ * test that used to click one of those in the bar opens this first.
+ */
+async function openMenu(user: ReturnType<typeof userEvent.setup>) {
+  // Idempotent: picking a theme or a language leaves the menu open — so the
+  // effect is visible without reopening it — and the trigger is a toggle.
+  if (screen.queryByRole('menu')) return;
+
+  await user.click(await screen.findByRole('button', { name: 'Preferências e conta' }));
+}
+
 describe('the navigation', () => {
   it('offers the four sections', async () => {
     withApi();
@@ -326,13 +340,16 @@ describe('who is signed in', () => {
       session({ enabled: true, authenticated: true, email: 'p@example.com', name: 'Patrick' }),
     );
 
+    const user = userEvent.setup();
+
     render(<App />);
     await screen.findByRole('heading', { name: 'Test Person' });
 
     expect(screen.queryByText('p@example.com')).not.toBeInTheDocument();
-    // Still reachable, and still offering the way out.
+    // Still reachable, and still offering the way out — one menu deeper now.
     expect(screen.getByRole('button', { name: /Test Person/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    await openMenu(user);
+    expect(screen.getByRole('menuitem', { name: 'Sair' })).toBeInTheDocument();
   });
 });
 
@@ -750,13 +767,15 @@ async function goToForm(user: ReturnType<typeof userEvent.setup>, model = 'Clás
 async function paste(user: ReturnType<typeof userEvent.setup>, text = 'x'.repeat(60)) {
   await user.type(screen.getByLabelText('Texto da vaga'), text);
 
+  // Waits on the panel filling in. It used to wait on the match meter, which
+  // is not there any more: the cheap reading reads the advert and nothing else,
+  // and everything that compares a candidate against it moved onto the
+  // generation. The role is the first thing that arrives.
+  //
   // Generous, and it has to be: this waits on a real 1.5s debounce, and the
   // whole suite runs these in parallel with each other. Fake timers were the
   // other option and they fight both userEvent and the generation's polling.
-  return waitFor(
-    () => expect(screen.getByRole('meter')).toBeInTheDocument(),
-    { timeout: 8000 },
-  );
+  return screen.findByText('Backend Engineer', {}, { timeout: 8000 });
 }
 
 describe('the panel beside the layouts', () => {
@@ -1015,7 +1034,13 @@ describe('what the small model reads', () => {
     expect(screen.getByText('está na vaga')).toBeInTheDocument();
   });
 
-  it('draws the match as a bar out of ten', async () => {
+  it('does not judge the candidate — that is the call a credit pays for', async () => {
+    // This reading fires while somebody is still pasting an advert, on the
+    // cheapest chain, and costs them nothing. Comparing a person against a
+    // posting needs their profile in the prompt and a model good enough to
+    // weigh it, on every keystroke, for free — and nobody decides anything from
+    // a match score before the page exists. So the panel reads the advert: the
+    // role, what the job is, what it pays.
     withApi();
     const user = userEvent.setup();
 
@@ -1023,11 +1048,14 @@ describe('what the small model reads', () => {
     await goToForm(user);
     await paste(user);
 
-    const meter = screen.getByRole('meter');
-    expect(meter).toHaveAttribute('aria-valuenow', '8');
-    expect(meter).toHaveAttribute('aria-valuemax', '10');
-    expect(screen.getByText('de 10')).toBeInTheDocument();
-    expect(screen.getByText('Kubernetes')).toBeInTheDocument();
+    const panel = within(screen.getByRole('heading', { name: 'Sobre a vaga' }).closest('section')!);
+    expect(panel.getByText('Backend Engineer')).toBeInTheDocument();
+    expect(panel.getByText(/12\.000/)).toBeInTheDocument();
+
+    // And none of the comparison: no score, no strengths, no gaps.
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+    expect(panel.queryByText('de 10')).not.toBeInTheDocument();
+    expect(panel.queryByText('Kubernetes')).not.toBeInTheDocument();
   });
 
   it('reads the posting once, not once per keystroke', async () => {
@@ -1087,8 +1115,9 @@ describe('gerar currículo', () => {
     expect(form.getByRole('button', { name: 'Gerar currículo' })).toBeDisabled();
     expect(screen.getByText(/O botão libera quando terminar|Aguardando a leitura/)).toBeInTheDocument();
 
-    // The debounce fires on its own once the text stops moving.
-    await waitFor(() => expect(screen.getByRole('meter')).toBeInTheDocument(), { timeout: 4000 });
+    // The debounce fires on its own once the text stops moving. Waited on the
+    // role rather than the match meter: the panel does not score anybody now.
+    await screen.findByText('Backend Engineer', {}, { timeout: 4000 });
     expect(form.getByRole('button', { name: 'Gerar currículo' })).toBeEnabled();
   });
 
@@ -1118,6 +1147,86 @@ describe('gerar currículo', () => {
 
     await waitFor(() => expect(generate).toHaveBeenCalled());
     expect(generate.mock.calls[0]![0]).toMatchObject({ template: 'compact', insight_id: 7 });
+  });
+
+  it('spends the button once: it is dead after the resume exists', async () => {
+    // A double-click, a refreshed tab and a retried request all look the same,
+    // and each would pay for the same decision twice. The server refuses a
+    // second generation for the same reading with a 409; this is the half that
+    // stops somebody reaching for it in the first place.
+    withApi();
+    const generate = vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'resume').mockResolvedValue(resume());
+    const user = userEvent.setup();
+
+    render(<App />);
+    const form = await goToForm(user, 'Compacto');
+    await paste(user);
+
+    const button = form.getByRole('button', { name: 'Gerar currículo' });
+    expect(button).toBeEnabled();
+
+    await user.click(button);
+
+    const spent = await form.findByRole('button', { name: 'Currículo gerado' });
+    expect(spent).toBeDisabled();
+    expect(form.getByText(/Esta vaga já foi respondida/)).toBeInTheDocument();
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('charts where the vacancy fits, above the page it is about', async () => {
+    // The areas ride on the generation, not on the free posting reading that
+    // precedes it: that one fires while somebody is still pasting an advert and
+    // costs them nothing, and six scored areas per keystroke is a bill nobody
+    // agreed to. So the chart cannot exist before a credit is spent, and it is
+    // read next to the finished page rather than beside the advert.
+    withApi();
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'resume').mockResolvedValue(resume());
+    const user = userEvent.setup();
+
+    render(<App />);
+    const form = await goToForm(user, 'Compacto');
+    await paste(user);
+
+    // Nothing yet: the reading has come back, and it carries no areas.
+    expect(screen.queryByRole('img', { name: /radar/i })).not.toBeInTheDocument();
+
+    await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
+
+    const chart = await screen.findByRole('img', { name: /radar/i });
+    expect(chart).toBeInTheDocument();
+
+    // Both series named, so identity is never colour alone, and the numbers
+    // are readable off a table rather than guessed off a shape.
+    // Both series named — the legend and the table's own header each say it,
+    // which is why these are counted rather than found.
+    const figure = within(chart.closest('.viz-root') as HTMLElement);
+    expect(figure.getAllByText('A vaga pede').length).toBeGreaterThan(0);
+    expect(figure.getAllByText('Seu perfil mostra').length).toBeGreaterThan(0);
+    // And the numbers are readable off a table rather than guessed off a shape.
+    expect(figure.getByRole('row', { name: /Infra 7 4/ })).toBeInTheDocument();
+  });
+
+  it('draws no chart when the model gave too few areas to be a shape', async () => {
+    // A triangle assembled out of whatever came back would look like a reading
+    // rather than the absence of one.
+    withApi();
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    const thin = resume();
+    vi.spyOn(api, 'resume').mockResolvedValue({
+      ...thin,
+      content: { ...thin.content!, coverage: [{ area: 'Python', required: 9, covered: 8 }] },
+    });
+    const user = userEvent.setup();
+
+    render(<App />);
+    const form = await goToForm(user, 'Compacto');
+    await paste(user);
+    await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
+
+    await screen.findByRole('heading', { name: /Backend Engineer/ });
+    expect(screen.queryByRole('img', { name: /radar/i })).not.toBeInTheDocument();
   });
 
   it('promises the PDF will appear on this page', async () => {
@@ -1461,6 +1570,9 @@ describe('signing in', () => {
     const user = userEvent.setup();
 
     render(<App />);
+    // The sign-in screen has a theme control of its own, in its corner: there
+    // is no top bar there, and somebody arriving at a white page at midnight
+    // should not have to sign in first to turn the lights down.
     await user.click(await screen.findByRole('button', { name: /Tema/ }));
 
     expect(document.documentElement.getAttribute('data-theme')).toBeTruthy();
@@ -1472,9 +1584,12 @@ describe('signing in', () => {
       session({ enabled: true, authenticated: true, email: 'p@example.com', name: 'Patrick' }),
     );
 
-    render(<App />);
+    const user = userEvent.setup();
 
-    expect(await screen.findByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    render(<App />);
+    await openMenu(user);
+
+    expect(await screen.findByRole('menuitem', { name: 'Sair' })).toBeInTheDocument();
   });
 });
 
@@ -1826,33 +1941,40 @@ describe('the emailed reset link', () => {
 });
 
 describe('the theme', () => {
-  /** The one button in the top bar that cycles light → dark → system. */
-  const themeButton = () => screen.findByRole('button', { name: /Trocar o tema/ });
+  /** The three rows in the preferences menu. Options, not a cycle: a menu that
+   *  hides which states exist is one you click three times to read. */
+  const pick = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => {
+    await openMenu(user);
+    await user.click(await screen.findByRole('menuitemradio', { name }));
+  };
 
   it('follows the machine until somebody says otherwise', async () => {
     withApi();
+    const user = userEvent.setup();
 
     render(<App />);
-    await themeButton();
+    await openMenu(user);
 
     // Nothing stamped on the root is the third state, and it is the default:
     // `prefers-color-scheme` decides, which is what a laptop that goes dark at
     // sunset is asking for.
     expect(document.documentElement).not.toHaveAttribute('data-theme');
+    expect(await screen.findByRole('menuitemradio', { name: /Tema do sistema/ })).toBeChecked();
   });
 
-  it('goes light, then dark, then back to the machine', async () => {
+  it('goes to whichever one is asked for, and back to the machine', async () => {
     withApi();
     const user = userEvent.setup();
 
     render(<App />);
-    await user.click(await themeButton());
+
+    await pick(user, /Tema claro/);
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
 
-    await user.click(await themeButton());
+    await pick(user, /Tema escuro/);
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
 
-    await user.click(await themeButton());
+    await pick(user, /Tema do sistema/);
     expect(document.documentElement).not.toHaveAttribute('data-theme');
   });
 
@@ -1861,9 +1983,11 @@ describe('the theme', () => {
     const user = userEvent.setup();
 
     render(<App />);
-    await user.click(await themeButton());
+    await pick(user, /Tema claro/);
+    await openMenu(user);
 
-    expect(await screen.findByRole('button', { name: /agora: Tema claro/ })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitemradio', { name: /Tema claro/ })).toBeChecked();
+    expect(screen.getByRole('menuitemradio', { name: /Tema escuro/ })).not.toBeChecked();
   });
 
   it('remembers the choice for the next visit', async () => {
@@ -1871,23 +1995,48 @@ describe('the theme', () => {
     const user = userEvent.setup();
 
     render(<App />);
-    await user.click(await themeButton());
-    await user.click(await themeButton());
+    await pick(user, /Tema escuro/);
 
     expect(window.localStorage.getItem('theme')).toBe('dark');
+  });
+
+  it('closes on Escape and puts the keyboard back where it was', async () => {
+    // A menu a keyboard can open and cannot leave is a trap.
+    withApi();
+    const user = userEvent.setup();
+
+    render(<App />);
+    await openMenu(user);
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Preferências e conta' })).toHaveFocus();
   });
 });
 
 describe('the three languages', () => {
-  const picker = () => screen.findByRole('combobox', { name: 'Idioma' });
+  /** Picking a language, which now means opening the preferences menu first. */
+  const choose = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
+    await openMenu(user);
+    await user.click(await screen.findByRole('menuitemradio', { name: label }));
+  };
+
+  /** Which one is on, read off the menu rather than off a `<select>`. */
+  const current = async (user: ReturnType<typeof userEvent.setup>) => {
+    await openMenu(user);
+    const rows = await screen.findAllByRole('menuitemradio');
+
+    return rows.find((row) => row.textContent?.match(/Portugu|English|Espa/) && row.getAttribute('aria-checked') === 'true')?.textContent;
+  };
 
   it('starts in the one the browser asked for, or what was chosen before', async () => {
     withApi();
+    const user = userEvent.setup();
 
     render(<App />);
 
     // The setup pins Portuguese, the way a person's own choice would.
-    expect(await picker()).toHaveValue('pt');
+    expect(await current(user)).toMatch(/Portugu/);
     expect(await screen.findByRole('button', { name: 'Sobre mim' })).toBeInTheDocument();
   });
 
@@ -1903,7 +2052,10 @@ describe('the three languages', () => {
     const user = userEvent.setup();
 
     render(<App />);
-    await user.selectOptions(await picker(), 'en');
+    // The language lives in the preferences menu now, not in a `<select>` in
+    // the top bar: four controls in a corner became one.
+    await user.click(await screen.findByRole('button', { name: 'Preferências e conta' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: /English/ }));
     await user.click(await screen.findByRole('button', { name: /Test Person/ }));
 
     const zone = within(
@@ -1926,7 +2078,7 @@ describe('the three languages', () => {
     const user = userEvent.setup();
 
     render(<App />);
-    await user.selectOptions(await picker(), 'en');
+    await choose(user, 'English');
 
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
     expect(within(nav).getByRole('button', { name: 'About me' })).toBeInTheDocument();
@@ -1939,7 +2091,7 @@ describe('the three languages', () => {
     const user = userEvent.setup();
 
     render(<App />);
-    await user.selectOptions(await picker(), 'es');
+    await choose(user, 'Español');
 
     expect(await onProfilePage('Sobre mí', 'Ruta')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Mi experiencia' })).toBeInTheDocument();
@@ -1952,7 +2104,7 @@ describe('the three languages', () => {
     const user = userEvent.setup();
 
     render(<App />);
-    await user.selectOptions(await picker(), 'en');
+    await choose(user, 'English');
     await user.click(await screen.findByRole('button', { name: 'Edit my experience' }));
 
     const dialog = within(screen.getByRole('dialog', { name: 'My experience' }));
@@ -2013,7 +2165,7 @@ describe('the three languages', () => {
     const user = userEvent.setup();
 
     render(<App />);
-    await user.selectOptions(await picker(), 'es');
+    await choose(user, 'Español');
 
     expect(window.localStorage.getItem('locale')).toBe('es');
     // Screen readers and the browser's own spell-checker read this.
@@ -2031,7 +2183,7 @@ describe('the three languages', () => {
     render(<App />);
     // Reached through the sidebar rather than through `goToForm`, which knows
     // the Portuguese labels.
-    await user.selectOptions(await picker(), 'en');
+    await choose(user, 'English');
     await user.click(await screen.findByRole('button', { name: 'Generate' }));
     const step = within(
       (await screen.findByRole('heading', { name: 'Choose a layout' })).closest('section')!,
