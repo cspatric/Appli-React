@@ -36,6 +36,5 @@ export function readingIn(insight: JobInsight, locale: string): InsightReading {
     match_summary: insight.match_summary ?? '',
     strengths: insight.strengths ?? [],
     gaps: insight.gaps ?? [],
-    dimensions: insight.dimensions ?? [],
   };
 }

@@ -17,6 +17,7 @@ import { Suspense, lazy, useState } from 'react';
 
 import { api, type JobInsight, type ResumeDetail } from '../api/client';
 import { DownloadIcon } from './icons';
+import { CoverageRadar } from './CoverageRadar';
 import { MatchRing } from './MatchRing';
 /**
  * Loaded when a finished resume is on screen, and not before.
@@ -102,6 +103,11 @@ export function ResumeResult({ resume, insight, onAddToRoadmap }: Props) {
             </button>
           </div>
         </div>
+
+        {/* Above the page, inside the same card. It belongs to this document —
+            the areas were scored by the call that wrote it, and they are read
+            next to it, not beside the advert on the way in. */}
+        <CoverageRadar areas={content.coverage ?? []} />
 
         <Suspense fallback={<div className="page-skeleton" aria-hidden="true" />}>
           <ResumeReader

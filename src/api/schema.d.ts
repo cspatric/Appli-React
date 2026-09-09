@@ -2260,6 +2260,38 @@ export interface components {
             status: "paid" | "awaiting_payment" | "unknown";
         };
         /**
+         * CoverageArea
+         * @description One axis of the radar: what the posting asks, and what the profile shows.
+         *
+         *     Two numbers rather than one because the useful picture is where they differ.
+         *     A single "fit per area" score would be the match score cut into pieces, and
+         *     a chart of it says nothing the number above it did not.
+         *
+         *     It rides on the generated content rather than on the cheap posting reading,
+         *     and that is a pricing decision: the reading runs on every keystroke of a
+         *     pasted advert, and six scored areas on each of those is a bill nobody agreed
+         *     to. This is produced by the call a credit pays for.
+         */
+        CoverageArea: {
+            /**
+             * Area
+             * @description The area, at most three words, in the resume's language.
+             */
+            area: string;
+            /**
+             * Covered
+             * @description How much the profile shows of it.
+             * @default 0
+             */
+            covered: number;
+            /**
+             * Required
+             * @description How hard the posting leans on it.
+             * @default 0
+             */
+            required: number;
+        };
+        /**
          * CreditBalance
          * @description What an account has, and how it got there.
          */
@@ -2446,33 +2478,6 @@ export interface components {
             title: string;
         };
         /**
-         * InsightArea
-         * @description One axis of the radar: what the posting asks, and what the profile shows.
-         *
-         *     Two numbers rather than one because the useful picture is where they differ.
-         *     A single "fit per area" score would be the match score cut into pieces, and
-         *     a chart of it says nothing the number above it did not.
-         */
-        InsightArea: {
-            /**
-             * Area
-             * @description The area, at most three words, in the reading's language.
-             */
-            area: string;
-            /**
-             * Covered
-             * @description How much the profile shows of it.
-             * @default 0
-             */
-            covered: number;
-            /**
-             * Required
-             * @description How hard the posting leans on it.
-             * @default 0
-             */
-            required: number;
-        };
-        /**
          * InsightReading
          * @description One reading's prose, in one language.
          */
@@ -2482,8 +2487,6 @@ export interface components {
              * @default
              */
             arrangement: string;
-            /** Dimensions */
-            dimensions?: components["schemas"]["InsightArea"][];
             /** Gaps */
             gaps?: components["schemas"]["SkillGap"][];
             /**
@@ -2548,11 +2551,6 @@ export interface components {
              * @default
              */
             created_at: string;
-            /**
-             * Dimensions
-             * @description Four to six areas, each scored for what the posting asks and what the profile shows. Empty on a reading taken before this existed, and on one where the model gave fewer than three usable areas — the page draws no chart rather than a triangle pretending to be a reading.
-             */
-            dimensions?: components["schemas"]["InsightArea"][];
             /**
              * Gaps
              * @description What the posting asks for that the profile does not show, and why it is worth closing.
@@ -3063,6 +3061,11 @@ export interface components {
             certificates?: {
                 [key: string]: string;
             }[];
+            /**
+             * Coverage
+             * @description Four to six areas, each scored for what the posting asks and what the profile shows, drawn as a radar under the finished page. Empty on a resume generated before this existed, and on one where the model gave fewer than three usable areas — the page draws no chart rather than a triangle pretending to be a reading.
+             */
+            coverage?: components["schemas"]["CoverageArea"][];
             /** Education */
             education?: {
                 [key: string]: string;

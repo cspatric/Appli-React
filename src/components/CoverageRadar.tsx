@@ -1,11 +1,17 @@
 /**
  * Where the vacancy leans hard, and where the profile actually reaches.
  *
- * The panel beside the advert already carries one number for the whole fit.
- * A single number cannot say *where* somebody is strong and where they are not,
- * which is the question being asked while they decide whether to spend a credit
- * on this vacancy — and it is the question the empty half of this column was
- * leaving unanswered.
+ * The reading before the generation carries one number for the whole fit. A
+ * single number cannot say *where* somebody is strong and where they are not,
+ * and that is the question somebody has once they are holding the finished
+ * page: which parts of this to lead with, and what to go and learn.
+ *
+ * **It sits with the resume, not with the reading, and that is about price.**
+ * The posting reading is the cheap call — it runs on the gate chain, it fires
+ * while somebody is still pasting an advert, and it costs them nothing. Six
+ * scored areas on each of those keystrokes is a bill nobody agreed to. These
+ * areas come back from the call a credit pays for, and they are drawn where
+ * that call's output is read: above the page itself.
  *
  * **Two outlines over each other, not one.** Each axis carries what the posting
  * asks (0–10) and what the profile shows (0–10). A single "fit per area" score
@@ -32,7 +38,7 @@
  */
 import { useId, useState } from 'react';
 
-import type { InsightArea } from '../api/client';
+import type { CoverageArea } from '../api/client';
 import { useT } from '../i18n';
 
 /** The drawing's own box. The SVG scales; these are its internal units. */
@@ -64,7 +70,7 @@ function polygon(points: Point[]): string {
   return points.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 }
 
-export function InsightRadar({ areas }: { areas: InsightArea[] }) {
+export function CoverageRadar({ areas }: { areas: CoverageArea[] }) {
   const t = useT();
   const [hovered, setHovered] = useState<number | null>(null);
   const titleId = useId();
