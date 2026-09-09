@@ -15,7 +15,7 @@
  */
 import { Suspense, lazy, useState } from 'react';
 
-import { api, type JobInsight, type ResumeDetail } from '../api/client';
+import { api, type ResumeDetail } from '../api/client';
 import { DownloadIcon } from './icons';
 import { CoverageRadar } from './CoverageRadar';
 import { MatchRing } from './MatchRing';
@@ -30,26 +30,17 @@ import { MatchRing } from './MatchRing';
 const ResumeReader = lazy(() =>
   import('./ResumeReader').then((module) => ({ default: module.ResumeReader })),
 );
-import { useLocale } from '../i18n';
-import { readingIn } from '../insight';
 import { SkillGaps } from './SkillGaps';
 
 interface Props {
   resume: ResumeDetail;
-  /** What the small model read of the posting, when it was read. */
-  insight: JobInsight | null;
   onAddToRoadmap?: (skill: string) => Promise<void>;
 }
 
-export function ResumeResult({ resume, insight, onAddToRoadmap }: Props) {
+export function ResumeResult({ resume, onAddToRoadmap }: Props) {
   const [copied, setCopied] = useState(false);
-  const locale = useLocale();
   const { content } = resume;
   const findings = content.findings ?? [];
-  // The résumé's language and the reader's language are different questions:
-  // the reading was made in the language the résumé was asked for, and this
-  // block is read by whoever is browsing.
-  const prose = insight ? readingIn(insight, locale) : null;
 
   const copyLatex = async () => {
     await navigator.clipboard.writeText(resume.latex);
@@ -118,7 +109,12 @@ export function ResumeResult({ resume, insight, onAddToRoadmap }: Props) {
         </Suspense>
       </section>
 
-      {insight && prose && (
+      {/* From the content, not from the reading. All of this compares the
+          candidate against the posting, which is what makes it the expensive
+          half: it needs the profile in the prompt and a model good enough to
+          weigh it. The reading that runs while somebody pastes an advert does
+          none of that any more — so these appear once, when the résumé does. */}
+      {(content.match_score ?? 0) > 0 && (
         <section className="card glass">
           <div className="card-head">
             {/* No "read by <model>": which provider answered is this
@@ -128,14 +124,14 @@ export function ResumeResult({ resume, insight, onAddToRoadmap }: Props) {
           </div>
 
           <div className="match-block">
-            <MatchRing score={insight.match_score ?? 0} summary={prose.match_summary} />
+            <MatchRing score={content.match_score ?? 0} summary={content.match_summary ?? ''} />
 
             <div className="match-side">
-              {(prose.strengths ?? []).length > 0 && (
+              {(content.strengths ?? []).length > 0 && (
                 <>
                   <h3>O que pesa a seu favor</h3>
                   <ul className="insight-list good">
-                    {(prose.strengths ?? []).map((item) => (
+                    {(content.strengths ?? []).map((item) => (
                       <li key={item}>{item}</li>
                     ))}
                   </ul>
@@ -150,14 +146,14 @@ export function ResumeResult({ resume, insight, onAddToRoadmap }: Props) {
         </section>
       )}
 
-      {insight && prose && (
+      {(content.gaps ?? []).length > 0 && (
         <section className="card glass">
           <div className="card-head">
             <h2>O que a vaga pede e você ainda não tem</h2>
             <span className="faint">Com o motivo de valer a pena para o seu perfil</span>
           </div>
 
-          <SkillGaps gaps={prose.gaps ?? []} onAdd={onAddToRoadmap} />
+          <SkillGaps gaps={content.gaps ?? []} onAdd={onAddToRoadmap} />
         </section>
       )}
 

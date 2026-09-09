@@ -39,7 +39,9 @@ import { useI18n } from '../i18n';
 import { JobInsightPanel } from './JobInsightPanel';
 import { JobPostingForm } from './JobPostingForm';
 import { JobPostings } from './JobPostings';
+import { Crumbs } from './Crumbs';
 import { GenerateAside } from './GenerateAside';
+import { Toast } from './Toast';
 import { Generating } from './Generating';
 import { PastePosting } from './PastePosting';
 import { PostingLink } from './PostingLink';
@@ -123,6 +125,10 @@ export function Generate({
   useEffect(loadTemplates, [loadTemplates]);
 
   const resume = generation.resume;
+
+  // Dismissing it should not bring it back on the next redraw, and buying
+  // credits should: the flag is cleared when the balance stops being empty.
+  const [toastGone, setToastGone] = useState(false);
   const { open: reopen } = generation;
 
   // Opening a past generation fills the form with what produced it, layout
@@ -206,9 +212,50 @@ export function Generate({
 
 
 
+  const showingResume = Boolean(resume && generation.phase === 'done');
+
+  /**
+   * Where this is, and the way back to the list.
+   *
+   * Offered on every step except the first, which is the honest rule: the first
+   * screen is where the sidebar put you and has nowhere to go back to, and
+   * every other one was arrived at from it.
+   *
+   * Back from a résumé clears the generation, because that is what starting
+   * over means. Back from a step in the middle only walks back — what somebody
+   * typed into the link box survives a change of mind about the layout.
+   */
+  const crumbs = (
+    <Crumbs
+      label={t('profile.crumb')}
+      path={showingResume ? [t('page.generate.title'), resume!.title] : [t('page.generate.title')]}
+      onBack={showingResume ? restart : step !== 'model' ? () => setStep('model') : undefined}
+      backLabel={t('generate.backToList')}
+    />
+  );
+
+  // Told, not printed: the balance is on every screen and the plans page is one
+  // click away, so this is the nudge and not the record. Fires when the page is
+  // opened with nothing left and when the last credit goes, never on a redraw.
+  const broke = credits.enabled && credits.balance === 0;
+
+  useEffect(() => {
+    if (!broke) setToastGone(false);
+  }, [broke]);
+
+  const toast = broke && !toastGone && (
+    <Toast
+      message={t('generate.noCredits')}
+      action={{ label: t('generate.choosePlan'), onClick: onBuy }}
+      onClose={() => setToastGone(true)}
+    />
+  );
+
   if (step === 'model') {
     return (
       <div className="grid">
+        {crumbs}
+        {toast}
         {/* Two columns at desk width and one on a phone, where the explanation
             comes first: somebody scrolling wants to know what is about to
             happen before they dwell on five sketches. */}
@@ -254,6 +301,8 @@ export function Generate({
   if (step === 'link') {
     return (
       <div className="grid">
+        {crumbs}
+        {toast}
         <PostingLink
           link={link}
           onLink={setLink}
@@ -279,19 +328,16 @@ export function Generate({
 
   return (
     <div className="grid">
-      {credits.enabled && credits.balance === 0 && (
-        <p className="status danger">
-          {t('generate.noCredits')}{' '}
-          <button type="button" className="link" onClick={onBuy}>
-            {t('generate.choosePlan')}
-          </button>{' '}
-          {t('generate.toKeepGenerating')}
-        </p>
-      )}
+      {crumbs}
+      {toast}
 
       <div className="grid posting-split">
         <JobPostingForm
           busy={generation.phase === 'working'}
+          // Once this vacancy has a résumé, the button is spent: pressing it
+          // again would pay for the same decision twice. "Gerar outro" is how
+          // somebody starts over, and it clears this.
+          answered={generation.phase === 'done'}
           template={chosen ?? 'classic'}
           posting={posting}
           language={language}
@@ -315,16 +361,8 @@ export function Generate({
 
       {resume && generation.phase === 'done' ? (
         <>
-          <div className="edit-actions">
-            <button type="button" className="ghost small" onClick={restart}>
-              {t('generate.again')}
-            </button>
-          </div>
           <ResumeResult
             resume={resume}
-            // Whichever reading this resume was decided from: the fresh one if
-            // it was just generated, the stored one if it was reopened.
-            insight={reading.insight ?? past}
             onAddToRoadmap={onAddToRoadmap}
           />
         </>

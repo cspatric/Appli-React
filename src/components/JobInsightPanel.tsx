@@ -17,7 +17,7 @@
  * model that produced it named underneath, and the gaps it found are listed
  * rather than softened — that list is the useful half.
  */
-import type { InsightReading, JobInsight } from '../api/client';
+import type { JobInsight } from '../api/client';
 import { readingIn } from '../insight';
 import type { Reading } from '../hooks/usePostingReading';
 import { useI18n, type Translate } from '../i18n';
@@ -78,64 +78,6 @@ function Pay({ insight, t, locale }: { insight: JobInsight; t: Translate; locale
           </>
         )}
       </p>
-    </div>
-  );
-}
-
-function Match(
-  { insight, prose, t }:
-  { insight: JobInsight; prose: InsightReading; t: Translate },
-) {
-  const score = insight.match_score ?? 0;
-  const tone = score >= 7 ? 'good' : score >= 4 ? 'fair' : 'poor';
-
-  return (
-    <div className="insight-block">
-      <h3>{t('insight.match')}</h3>
-
-      <div className="match-head">
-        <span className={`match-score ${tone}`}>{score}</span>
-        <span className="faint">{t('insight.outOfTen')}</span>
-      </div>
-
-      <div
-        className="match-bar"
-        role="meter"
-        aria-valuenow={score}
-        aria-valuemin={0}
-        aria-valuemax={10}
-        aria-label={t('insight.matchLabel', { score })}
-      >
-        <span className={`match-fill ${tone}`} style={{ width: `${score * 10}%` }} />
-      </div>
-
-      {prose.match_summary && <p className="faint">{prose.match_summary}</p>}
-
-      {(prose.strengths ?? []).length > 0 && (
-        <div className="insight-block">
-          <h3>{t('insight.forYou')}</h3>
-          <p className="faint insight-lead">{t('insight.strengthsLead')}</p>
-          <ul className="insight-list good">
-            {(prose.strengths ?? []).map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {(prose.gaps ?? []).length > 0 && (
-        <div className="insight-block">
-          <h3>{t('insight.missing')}</h3>
-          <p className="faint insight-lead">{t('insight.gapsLead')}</p>
-          {/* The name only. Why each one is worth closing is a paragraph, and
-              it belongs on the result page where there is room to read it. */}
-          <ul className="insight-list poor">
-            {(prose.gaps ?? []).map((gap) => (
-              <li key={gap.skill}>{gap.skill}</li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }
@@ -229,7 +171,6 @@ export function JobInsightPanel({ reading }: { reading: Reading }) {
       )}
 
       <Pay insight={insight} t={t} locale={locale} />
-      <Match insight={insight} prose={prose} t={t} />
     </section>
   );
 }

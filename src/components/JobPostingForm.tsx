@@ -42,6 +42,8 @@ export const MIN_POSTING_LENGTH = 40;
 
 interface Props {
   busy: boolean;
+  /** True once this vacancy has produced a résumé. See `locked`. */
+  answered?: boolean;
   /** The layout chosen in the step before this one. */
   template: string;
   /**
@@ -61,6 +63,7 @@ interface Props {
 
 export function JobPostingForm({
   busy,
+  answered = false,
   template,
   posting,
   language,
@@ -77,7 +80,11 @@ export function JobPostingForm({
   // Waiting on the reading, unless this deployment has no model to read with —
   // in which case waiting would mean never.
   const unread = reading.possible && reading.insight === null;
-  const locked = busy || short || unread;
+  // `answered` is the one that costs money to get wrong. The others are "not
+  // ready yet"; this one is "already done, and pressing again would spend a
+  // second credit on the same decision". The server refuses it too — a disabled
+  // button is not a rule, it is a courtesy, and a refreshed tab has neither.
+  const locked = busy || short || unread || answered;
 
   return (
     <form
@@ -144,8 +151,14 @@ export function JobPostingForm({
       </div>
 
       <button type="submit" className="primary" disabled={locked} style={{ marginTop: 16 }}>
-        {t(busy ? 'form.working' : 'form.submit')}
+        {t(answered ? 'form.done' : busy ? 'form.working' : 'form.submit')}
       </button>
+
+      {answered && (
+        <p className="faint" style={{ marginTop: 8 }}>
+          {t('form.alreadyAnswered')}
+        </p>
+      )}
 
       {short && posting.length > 0 && (
         <p className="faint" style={{ marginTop: 8 }}>

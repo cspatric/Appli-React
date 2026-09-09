@@ -11,9 +11,15 @@
  * The consequence of the other one not doing it was visible and confusing. The
  * flat fields on an insight hold whichever language the *reading* was asked in,
  * and that is the language of the résumé being generated — so someone browsing
- * in Portuguese who asked for an English résumé got an English "what the
- * vacancy wants and you do not have" under Portuguese headings. The résumé's
- * language and the reader's language are two different questions.
+ * in Portuguese who asked for an English résumé read English prose under
+ * Portuguese headings. The résumé's language and the reader's language are two
+ * different questions.
+ *
+ * What a reading holds is smaller than it was: the role, what the job is and
+ * what it pays. Everything that compared a candidate against the posting — the
+ * score, the strengths, the gaps — moved onto the generated content, because
+ * this reading is the free call that fires while somebody is still pasting an
+ * advert and none of it is decided from before the page exists.
  */
 import type { InsightReading, JobInsight } from './api/client';
 
@@ -27,14 +33,11 @@ import type { InsightReading, JobInsight } from './api/client';
 export function readingIn(insight: JobInsight, locale: string): InsightReading {
   const found = insight.readings?.[locale];
 
-  if (found && (found.summary || (found.strengths?.length ?? 0) > 0)) return found;
+  if (found && found.summary) return found;
 
   return {
     summary: insight.summary ?? '',
     seniority: insight.seniority ?? '',
     arrangement: insight.arrangement ?? '',
-    match_summary: insight.match_summary ?? '',
-    strengths: insight.strengths ?? [],
-    gaps: insight.gaps ?? [],
   };
 }
