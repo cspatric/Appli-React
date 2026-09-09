@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# The generated API types' source. `src/api/schema.d.ts` IS committed — it is
+# what the build typechecks against — but the OpenAPI document it is generated
+# from is a dump of a running server and belongs to nobody.
+openapi.json
+
+# Local environment
+.env
+.env.local
+.env.*.local
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+
+# Test and tool caches
+coverage/
+.vite/
