@@ -45,6 +45,7 @@ import { Toast } from './Toast';
 import { Generating } from './Generating';
 import { PastePosting } from './PastePosting';
 import { PostingLink } from './PostingLink';
+import { ProfileEmpty } from './ProfileEmpty';
 import { ResumeResult } from './ResumeResult';
 import { TemplateExample } from './TemplateExample';
 import { TemplatePicker, type CatalogueState } from './TemplatePicker';
@@ -65,6 +66,16 @@ interface Props {
   /** Puts a missing skill on the roadmap, where a plan cannot become a claim. */
   onAddToRoadmap?: (skill: string) => Promise<void>;
   onBuy: () => void;
+  /**
+   * Whether there is anything on the profile to build a résumé from.
+   *
+   * Asked before the request rather than after: the server refuses an empty
+   * profile too, but finding out by being refused reads like a fault. See
+   * `ProfileEmpty`.
+   */
+  profileEmpty: boolean;
+  /** Takes somebody to "Sobre mim", which is the only thing to do about it. */
+  onFillProfile: () => void;
 }
 
 export function Generate({
@@ -76,6 +87,8 @@ export function Generate({
   linkImportAvailable,
   onAddToRoadmap,
   onBuy,
+  profileEmpty,
+  onFillProfile,
 }: Props) {
   const { t, locale } = useI18n();
   const [templates, setTemplates] = useState<ResumeTemplate[]>([]);
@@ -129,6 +142,7 @@ export function Generate({
   // Dismissing it should not bring it back on the next redraw, and buying
   // credits should: the flag is cleared when the balance stops being empty.
   const [toastGone, setToastGone] = useState(false);
+  const [needsProfile, setNeedsProfile] = useState(false);
   const { open: reopen } = generation;
 
   // Opening a past generation fills the form with what produced it, layout
@@ -345,11 +359,25 @@ export function Generate({
           onLanguage={setLanguage}
           reading={reading}
           imported={importer.imported}
-          onSubmit={(payload) => void generation.generate(payload)}
+          onSubmit={(payload) => {
+            // Before the request, not after: an empty profile cannot produce a
+            // résumé, and the credit is spent the moment the queue accepts one.
+            if (profileEmpty) {
+              setNeedsProfile(true);
+
+              return;
+            }
+
+            void generation.generate(payload);
+          }}
         />
 
         <JobInsightPanel reading={reading} />
       </div>
+
+      {needsProfile && (
+        <ProfileEmpty onClose={() => setNeedsProfile(false)} onFillIn={onFillProfile} />
+      )}
 
       {generation.phase === 'working' && <Generating />}
 

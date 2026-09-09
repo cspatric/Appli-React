@@ -46,6 +46,25 @@ const ROADMAP_STEPS: AsideStep[] = [
   { title: 'roadmap.step.three', detail: 'roadmap.step.three.detail' },
 ];
 
+/**
+ * Whether a profile can back a résumé at all — the browser's copy of the rule in
+ * `app/domain/readiness.py`.
+ *
+ * Empty means empty, not thin: one job is a résumé, and so is a first job with
+ * only a degree behind it. Skills count on their own, because somebody who has
+ * listed what they work with has said something true.
+ */
+function hasMaterial(profile: ProfileOverview): boolean {
+  return Boolean(
+    profile.experience?.length
+    || profile.education?.length
+    || profile.courses?.length
+    || profile.certificates?.length
+    || profile.projects?.length
+    || Object.keys(profile.skills ?? {}).length,
+  );
+}
+
 export function App() {
   return (
     <I18nProvider>
@@ -331,6 +350,11 @@ function Shell() {
             compilerAvailable={profile?.compiler_available ?? false}
             linkImportAvailable={profile?.link_import_available ?? false}
             onAddToRoadmap={profile ? addToRoadmap : undefined}
+            // The same rule the server holds in `domain/readiness.py`. Only
+            // once the profile has arrived: unknown is not empty, and refusing
+            // on unknown would block a full profile on a slow connection.
+            profileEmpty={Boolean(profile) && !hasMaterial(profile!)}
+            onFillProfile={() => navigate('sobre-mim')}
             onBuy={() => navigate('planos')}
           />
         )}
