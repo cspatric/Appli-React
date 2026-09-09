@@ -144,7 +144,7 @@ describe('the invite page', () => {
     await open();
 
     expect(await screen.findByDisplayValue('http://localhost:5000/?ref=ABCD2345')).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/refer');
+    expect(window.location.pathname).toBe('/refer');
   });
 
   it('shows who bought apart from who only signed up', async () => {

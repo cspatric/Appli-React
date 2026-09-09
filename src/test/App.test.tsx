@@ -36,7 +36,7 @@ async function goToPlans(user: ReturnType<typeof userEvent.setup>) {
 }
 
 beforeEach(() => {
-  window.location.hash = '';
+  window.history.pushState(null, '', '/');
 });
 
 /**
@@ -128,12 +128,12 @@ describe('the navigation', () => {
     render(<App />);
     await goTo(user, 'Roadmap');
 
-    expect(window.location.hash).toBe('#/roadmap');
+    expect(window.location.pathname).toBe('/roadmap');
   });
 
   it('opens straight into the section a link names', async () => {
     withApi();
-    window.location.hash = '#/roadmap';
+    window.history.pushState(null, '', '/roadmap');
 
     render(<App />);
 
@@ -142,32 +142,47 @@ describe('the navigation', () => {
 
   it('and lands on the profile when a link names nothing', async () => {
     withApi();
-    window.location.hash = '#/vagas';
+    window.history.pushState(null, '', '/vagas');
 
     render(<App />);
 
     expect(await onProfilePage('Sobre mim')).toBeInTheDocument();
   });
 
-  it('still answers the Portuguese addresses it used to have', async () => {
-    // Every route was renamed to English, and every old spelling was a real
-    // address somebody could have bookmarked or sent to a colleague. They are
-    // read and never written: following one lands on the new address.
+  it('rewrites an old fragment link into the address it means now', async () => {
+    // Every route was renamed to English and then moved out of the fragment.
+    // `/#/planos` was a real address somebody could have bookmarked, so it
+    // still lands — and it is rewritten in place, so the address copied out of
+    // the bar afterwards is the current one rather than the one that arrived.
     withApi();
-    const user = userEvent.setup();
-
-    window.location.hash = '#/sobre-mim';
-    render(<App />);
-    expect(await onProfilePage('Sobre mim')).toBeInTheDocument();
-
     window.location.hash = '#/planos';
+
+    render(<App />);
+
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Planos e créditos' }),
     ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/plans');
+    expect(window.location.hash).toBe('');
+  });
 
-    // And the new spelling is what the application itself writes.
-    await user.click(screen.getByRole('button', { name: 'Sobre mim' }));
-    expect(window.location.hash).toBe('#/profile');
+  it('and answers the old Portuguese path as a path', async () => {
+    withApi();
+    window.history.pushState(null, '', '/sobre-mim');
+
+    render(<App />);
+
+    expect(await onProfilePage('Sobre mim')).toBeInTheDocument();
+  });
+
+  it('and writes only the English one', async () => {
+    withApi();
+    const user = userEvent.setup();
+
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Roadmap' }));
+
+    expect(window.location.pathname).toBe('/roadmap');
   });
 });
 
@@ -198,6 +213,53 @@ describe('sobre mim', () => {
 
     const heading = await screen.findByRole('heading', { name: 'ainda sem nome' });
     expect(heading).toHaveClass('hero-name-empty');
+  });
+
+  it('shows the languages with a level, and lets one be added', async () => {
+    // There was nowhere on this page to put a language: they were stored as
+    // prose lines with the level buried after a colon, so a form could only
+    // compose a sentence and read it back by splitting on that colon.
+    withApi();
+    const save = vi.spyOn(api, 'saveProfileSection').mockResolvedValue({
+      section: 'languages', saved: 3,
+    });
+    const user = userEvent.setup();
+
+    render(<App />);
+
+    const heading = await screen.findByRole('heading', { name: 'Meus idiomas' });
+    const block = within(heading.closest('section')!);
+    expect(block.getByText('Português')).toBeInTheDocument();
+    expect(block.getByText('B2')).toBeInTheDocument();
+
+    await user.click(block.getByRole('button', { name: /Editar/ }));
+    await user.click(await screen.findByRole('button', { name: 'Adicionar idioma' }));
+
+    const added = screen.getAllByRole('textbox', { name: 'Idioma' }).at(-1)!;
+    await user.type(added, 'Espanhol');
+    await user.selectOptions(screen.getAllByRole('combobox', { name: 'Nível' }).at(-1)!, 'A2');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0]![1].languages).toEqual([
+      { name: 'Português', level: 'Nativo' },
+      { name: 'Inglês', level: 'B2' },
+      { name: 'Espanhol', level: 'A2' },
+    ]);
+  });
+
+  it('keeps a level that is not one of the six CEFR steps', async () => {
+    // "Nativo" is true and is not CEFR. A `<select>` that does not offer it
+    // would silently rewrite it to A1 the first time anything else is saved.
+    withApi();
+    const user = userEvent.setup();
+
+    render(<App />);
+    const heading = await screen.findByRole('heading', { name: 'Meus idiomas' });
+    await user.click(within(heading.closest('section')!).getByRole('button', { name: /Editar/ }));
+
+    const first = (await screen.findAllByRole('combobox', { name: 'Nível' }))[0]!;
+    expect(first).toHaveValue('Nativo');
   });
 
   it('offers a section for each kind of record', async () => {
@@ -382,7 +444,7 @@ describe('the popup over a block', () => {
     render(<App />);
     const dialog = await openBlock(user, 'minhas experiências');
 
-    expect(window.location.hash).toBe('#/profile/edit/experience');
+    expect(window.location.pathname).toBe('/profile/edit/experience');
     expect(dialog.getByDisplayValue('Back-End Engineer')).toBeInTheDocument();
     // The block that was not asked for stays shut.
     expect(dialog.queryByDisplayValue('Orbit')).not.toBeInTheDocument();
@@ -400,7 +462,7 @@ describe('the popup over a block', () => {
 
   it('opens straight from a link', async () => {
     withApi();
-    window.location.hash = '#/profile/edit/skills';
+    window.history.pushState(null, '', '/profile/edit/skills');
 
     render(<App />);
 
@@ -409,13 +471,13 @@ describe('the popup over a block', () => {
 
   it('stays shut for a link that names no block, or one the API does not take', async () => {
     withApi();
-    window.location.hash = '#/profile/edit';
+    window.history.pushState(null, '', '/profile/edit');
 
     render(<App />);
     await screen.findByText('Back-End Engineer');
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(window.location.hash).toBe('#/profile/edit');
+    expect(window.location.pathname).toBe('/profile/edit');
   });
 
   it('closes on the × and puts the profile back in the URL', async () => {
@@ -427,7 +489,7 @@ describe('the popup over a block', () => {
     await user.click(dialog.getByRole('button', { name: 'Fechar' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(window.location.hash).toBe('#/profile');
+    expect(window.location.pathname).toBe('/profile');
   });
 
   it('closes on Escape', async () => {
@@ -472,7 +534,7 @@ describe('the popup over a block', () => {
     await user.click(dialog.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(window.location.hash).toBe('#/profile');
+    expect(window.location.pathname).toBe('/profile');
   });
 });
 
@@ -711,7 +773,7 @@ describe('the roadmap', () => {
     await goTo(user, 'Roadmap');
     await user.click(screen.getByRole('button', { name: 'Editar meu roadmap' }));
 
-    expect(window.location.hash).toBe('#/roadmap/edit/roadmap');
+    expect(window.location.pathname).toBe('/roadmap/edit/roadmap');
     const dialog = within(screen.getByRole('dialog', { name: 'Meu roadmap' }));
     await user.click(dialog.getByRole('button', { name: 'Adicionar habilidade' }));
     await user.type(dialog.getAllByPlaceholderText('Kubernetes')[2]!, 'Elixir');
@@ -730,7 +792,7 @@ describe('the roadmap', () => {
     const user = userEvent.setup();
 
     // One block to open, so a bare `/edit` means that one.
-    window.location.hash = '#/roadmap/edit';
+    window.history.pushState(null, '', '/roadmap/edit');
     render(<App />);
 
     const dialog = within(await screen.findByRole('dialog', { name: 'Meu roadmap' }));
@@ -977,7 +1039,7 @@ describe('choosing a layout', () => {
     withApi();
     vi.spyOn(api, 'history').mockResolvedValue({
       count: 1,
-      resumes: [{ id: 4, title: 'Backend na Acme', language: 'pt', status: 'ready',
+      resumes: [{ id: '4', title: 'Backend na Acme', language: 'pt', status: 'ready',
                   created_at: '01/09/2026 10:00', findings: 0, template: 'classic' }],
     });
     const user = userEvent.setup();
@@ -995,11 +1057,11 @@ describe('choosing a layout', () => {
     withApi();
     vi.spyOn(api, 'history').mockResolvedValue({
       count: 1,
-      resumes: [{ id: 4, title: 'Backend na Acme', language: 'pt', status: 'ready',
+      resumes: [{ id: '4', title: 'Backend na Acme', language: 'pt', status: 'ready',
                   created_at: '01/09/2026 10:00', findings: 0, template: 'compact' }],
     });
     vi.spyOn(api, 'resume').mockResolvedValue(resume({
-      id: 4, template: 'compact', job_posting: 'y'.repeat(60),
+      id: '4', template: 'compact', job_posting: 'y'.repeat(60),
     }));
     const user = userEvent.setup();
 
@@ -1008,6 +1070,56 @@ describe('choosing a layout', () => {
     await user.click(await screen.findByRole('button', { name: /Backend na Acme/ }));
 
     expect(await screen.findByDisplayValue('y'.repeat(60))).toBeInTheDocument();
+  });
+
+  it('puts the one being read in the address', async () => {
+    // The generator used to be the one page whose address said nothing about
+    // what was on it, so a finished résumé could not be linked to and a reload
+    // lost it.
+    withApi();
+    vi.spyOn(api, 'history').mockResolvedValue({
+      count: 1,
+      resumes: [{ id: '4', title: 'Backend na Acme', language: 'pt', status: 'ready',
+                  created_at: '01/09/2026 10:00', findings: 0, template: 'compact' }],
+    });
+    vi.spyOn(api, 'resume').mockResolvedValue(resume({ id: '4', template: 'compact' }));
+    const user = userEvent.setup();
+
+    render(<App />);
+    await goTo(user, 'Gerar currículo');
+    await user.click(await screen.findByRole('button', { name: /Backend na Acme/ }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/generate/4'));
+  });
+
+  it('and opens straight from that address', async () => {
+    withApi();
+    const asked = vi.spyOn(api, 'resume').mockResolvedValue(resume({
+      id: '4', template: 'compact', job_posting: 'z'.repeat(60),
+    }));
+    window.history.pushState(null, '', '/generate/4');
+
+    render(<App />);
+
+    expect(await screen.findByDisplayValue('z'.repeat(60))).toBeInTheDocument();
+    expect(asked).toHaveBeenCalledWith('4', undefined);
+  });
+
+  it('asks about an address it does not recognise, rather than guessing', async () => {
+    // It used to check `Number.isInteger` and show the layouts for anything
+    // else. It cannot: a résumé id is a uuid now and is opaque to this code —
+    // the only way to tell a real one from a typo is to ask, and the same
+    // parsing is what put `/generate/NaN` in the address bar.
+    withApi();
+    const asked = vi.spyOn(api, 'resume').mockRejectedValue(new ApiError(404, 'Não encontrei.'));
+    window.history.pushState(null, '', '/generate/nonsense');
+
+    render(<App />);
+
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('nonsense', undefined));
+    // And says so, which is more use than a picker that pretends nothing was
+    // asked for.
+    expect(await screen.findByText('Não encontrei.')).toBeInTheDocument();
   });
 });
 
@@ -1173,7 +1285,7 @@ describe('gerar currículo', () => {
 
   it('sends the layout and the reading it was decided from', async () => {
     withApi();
-    const generate = vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    const generate = vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
     const user = userEvent.setup();
 
@@ -1183,7 +1295,7 @@ describe('gerar currículo', () => {
     await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
 
     await waitFor(() => expect(generate).toHaveBeenCalled());
-    expect(generate.mock.calls[0]![0]).toMatchObject({ template: 'compact', insight_id: 7 });
+    expect(generate.mock.calls[0]![0]).toMatchObject({ template: 'compact', insight_id: '7' });
   });
 
   it('spends the button once: it is dead after the resume exists', async () => {
@@ -1192,7 +1304,7 @@ describe('gerar currículo', () => {
     // second generation for the same reading with a 409; this is the half that
     // stops somebody reaching for it in the first place.
     withApi();
-    const generate = vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    const generate = vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
     const user = userEvent.setup();
 
@@ -1221,7 +1333,7 @@ describe('gerar currículo', () => {
     // the strengths list and a paragraph about what the number is not — while
     // the right held one.
     withApi();
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
     const user = userEvent.setup();
 
@@ -1251,7 +1363,7 @@ describe('gerar currículo', () => {
     // agreed to. So the chart cannot exist before a credit is spent, and it is
     // read next to the finished page rather than beside the advert.
     withApi();
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
     const user = userEvent.setup();
 
@@ -1282,7 +1394,7 @@ describe('gerar currículo', () => {
     // A triangle assembled out of whatever came back would look like a reading
     // rather than the absence of one.
     withApi();
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     const thin = resume();
     vi.spyOn(api, 'resume').mockResolvedValue({
       ...thin,
@@ -1314,7 +1426,7 @@ describe('gerar currículo', () => {
     // cannot render a PDF takes — which is the branch worth asserting here: the
     // resume exists either way, and a blank rectangle is the least useful answer.
     withApi();
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
     const user = userEvent.setup();
 
@@ -1333,7 +1445,7 @@ describe('gerar currículo', () => {
 
   it('draws the match as a ring that fills', async () => {
     withApi();
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
     const user = userEvent.setup();
 
@@ -1355,7 +1467,7 @@ describe('gerar currículo', () => {
     // The reason is the useful half: a list of missing words is a list anybody
     // could write.
     withApi();
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
     const user = userEvent.setup();
 
@@ -1372,9 +1484,33 @@ describe('gerar currículo', () => {
     expect(block.getByText(/orquestrar é o passo seguinte/)).toBeInTheDocument();
   });
 
+  it('and still draws the panel when the list came back empty', async () => {
+    // This used to be keyed on the list having something in it, so a reading
+    // that answered with a score and no gaps drew the flattering half of the
+    // row and an empty column where "what am I missing" belongs — which is the
+    // question somebody opens this screen to answer. An empty list is an
+    // answer, and a good one.
+    withApi();
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
+    vi.spyOn(api, 'resume').mockResolvedValue(
+      resume({ content: { ...resume().content, gaps: [] } }),
+    );
+    const user = userEvent.setup();
+
+    render(<App />);
+    const form = await goToForm(user);
+    await paste(user);
+    await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
+
+    expect(
+      await screen.findByRole('heading', { name: /O que a vaga pede e você ainda não tem/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/lista vazia é a melhor notícia/)).toBeInTheDocument();
+  });
+
   it('and puts one on the roadmap, where a plan cannot become a claim', async () => {
     withApi();
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
     const save = vi.spyOn(api, 'saveProfileSection').mockResolvedValue({ section: 'roadmap', saved: 1 });
     const user = userEvent.setup();
@@ -1400,7 +1536,7 @@ describe('gerar currículo', () => {
       { section: 'summary', anchor: 'A summary.', keywords: ['FastAPI'],
         note: 'Abri pelo trabalho em Python porque é o primeiro requisito do anúncio.' },
     ];
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(annotated);
     const user = userEvent.setup();
 
@@ -1416,7 +1552,7 @@ describe('gerar currículo', () => {
 
   it('offers the file for download too', async () => {
     withApi();
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
     const user = userEvent.setup();
 
@@ -1446,7 +1582,7 @@ describe('gerar currículo', () => {
       { field: 'skills[0].technologies', value: 'Kubernetes',
         reason: 'não está em nenhuma família do perfil.' },
     ];
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(flagged);
     const user = userEvent.setup();
 
@@ -1698,7 +1834,7 @@ describe('planos e créditos', () => {
     await goToPlans(user);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Planos e créditos' })).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/plans');
+    expect(window.location.pathname).toBe('/plans');
   });
 
   it('shows what each plan costs, per plan and per resume', async () => {
@@ -1813,7 +1949,7 @@ describe('minha conta', () => {
     render(<App />);
     await goToAccount(user);
 
-    expect(window.location.hash).toBe('#/account');
+    expect(window.location.pathname).toBe('/account');
     expect(screen.getByRole('heading', { level: 1, name: 'Minha conta' })).toBeInTheDocument();
   });
 
@@ -1973,15 +2109,17 @@ describe('minha conta', () => {
 
 describe('the emailed reset link', () => {
   it('takes the token out of the hash, saves and lands inside', async () => {
-    // The token travels in the fragment, not the query string: routing here is
-    // `#/...`, so `location.search` is empty and the token never reaches the
-    // server as part of a URL.
+    // The token travels in the fragment, not the query string. Routing is real
+    // paths now, so that is no longer automatic — it is the one thing left in
+    // the fragment, and deliberately: a browser never sends a fragment, so the
+    // token stays out of the server's log, out of any proxy, and out of the
+    // `Referer` of whatever the page loads next.
     withApi();
     vi.spyOn(api, 'session').mockResolvedValue(session({ enabled: true, authenticated: false }));
     const reset = vi.spyOn(api, 'resetPassword').mockResolvedValue(
       session({ enabled: true, authenticated: true }),
     );
-    window.location.hash = '#/reset-password?token=abcdefghijklmnopqrstuvwxyz';
+    window.history.pushState(null, '', '/reset-password#token=abcdefghijklmnopqrstuvwxyz');
     const user = userEvent.setup();
 
     render(<App />);
@@ -1996,14 +2134,14 @@ describe('the emailed reset link', () => {
     // Not left on the reset hash: a refresh would come back here with a token
     // the server has already spent, which reads as a broken link to somebody
     // who just used it successfully.
-    await waitFor(() => expect(window.location.hash).toBe('#/profile'));
+    await waitFor(() => expect(window.location.pathname).toBe('/profile'));
   });
 
   it('shows this screen before the sign-in gate, not behind it', async () => {
     // Whoever followed the link cannot sign in — that is why they asked for it.
     withApi();
     vi.spyOn(api, 'session').mockResolvedValue(session({ enabled: true, authenticated: false }));
-    window.location.hash = '#/reset-password?token=abcdefghijklmnopqrstuvwxyz';
+    window.history.pushState(null, '', '/reset-password#token=abcdefghijklmnopqrstuvwxyz');
 
     render(<App />);
 
@@ -2028,7 +2166,7 @@ describe('the emailed reset link', () => {
   it('says so when the link has no token in it', async () => {
     withApi();
     vi.spyOn(api, 'session').mockResolvedValue(session({ enabled: true, authenticated: false }));
-    window.location.hash = '#/reset-password';
+    window.history.pushState(null, '', '/reset-password');
 
     render(<App />);
 
@@ -2220,11 +2358,11 @@ describe('the three languages', () => {
     withApi();
     vi.spyOn(api, 'history').mockResolvedValue({
       count: 1,
-      resumes: [{ id: 4, title: 'Uma vaga', language: 'en', status: 'ready',
+      resumes: [{ id: '4', title: 'Uma vaga', language: 'en', status: 'ready',
                   created_at: '01/09/2026 10:00', findings: 0, template: 'classic' }],
     });
     const fetched = vi.spyOn(api, 'resume').mockResolvedValue(
-      resume({ id: 4, language: 'en', languages: ['en', 'pt'] }),
+      resume({ id: '4', language: 'en', languages: ['en', 'pt'] }),
     );
     const user = userEvent.setup();
 
@@ -2234,18 +2372,18 @@ describe('the three languages', () => {
 
     // Portuguese is on, the résumé came back in English, and a Portuguese
     // translation exists — so it is asked for.
-    await waitFor(() => expect(fetched).toHaveBeenCalledWith(4, 'pt'));
+    await waitFor(() => expect(fetched).toHaveBeenCalledWith('4', 'pt'));
   });
 
   it('and leaves it alone when that language was never translated', async () => {
     withApi();
     vi.spyOn(api, 'history').mockResolvedValue({
       count: 1,
-      resumes: [{ id: 4, title: 'Uma vaga', language: 'en', status: 'ready',
+      resumes: [{ id: '4', title: 'Uma vaga', language: 'en', status: 'ready',
                   created_at: '01/09/2026 10:00', findings: 0, template: 'classic' }],
     });
     const fetched = vi.spyOn(api, 'resume').mockResolvedValue(
-      resume({ id: 4, language: 'en', languages: ['en'] }),
+      resume({ id: '4', language: 'en', languages: ['en'] }),
     );
     const user = userEvent.setup();
 
@@ -2254,7 +2392,7 @@ describe('the three languages', () => {
     await user.click(await screen.findByRole('button', { name: /Uma vaga/ }));
 
     await waitFor(() => expect(fetched).toHaveBeenCalled());
-    expect(fetched).not.toHaveBeenCalledWith(4, 'pt');
+    expect(fetched).not.toHaveBeenCalledWith('4', 'pt');
   });
 
   it('remembers the choice, and tells the page what it is', async () => {

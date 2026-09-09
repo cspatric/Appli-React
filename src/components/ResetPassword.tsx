@@ -6,7 +6,7 @@
  * behind the door would be a door they do not have the key to.
  *
  * **The token comes out of the hash, not the query string.** Routing here is
- * `#/...`, so the link is `/#/reset-password?token=…` and everything after the `#`
+ * the link is `/reset-password#token=…` and everything after the `#`
  * belongs to the fragment. `URLSearchParams` on `location.search` would find
  * nothing; this reads the part of the hash after its `?`. It also means the
  * token never reaches the server as part of a URL, which is one fewer place for
@@ -28,42 +28,38 @@ import { useI18n } from '../i18n';
 import { useTheme } from '../hooks/useTheme';
 import { AutoThemeIcon, LogoIcon, MoonIcon, SunIcon } from './icons';
 import { PasswordField } from './PasswordField';
+import { go } from '../sections';
 
 /** Eight, as the server says. Checked here to answer before a round trip. */
 const MINIMUM = 8;
 
 /** The path this screen answers to. Exported so `App` and the tests agree. */
-export const RESET_HASH = '#/reset-password';
+export const RESET_PATH = '/reset-password';
 
-/**
- * What this path used to be called.
- *
- * Still answered, and never sent. A reset link is the one address in this
- * application with a life of its own: it is written into an email, and that
- * email sits in an inbox for as long as it takes somebody to read it. Refusing
- * the old spelling would lock out exactly the people who cannot sign in.
- */
-const RESET_HASH_LEGACY = '#/redefinir';
-
-/** Whether this hash is a reset link, in either spelling. */
-export function isResetHash(hash: string): boolean {
-  const [path] = hash.split('?');
-
-  return path === RESET_HASH || path === RESET_HASH_LEGACY;
+/** Whether this path is the reset screen. */
+export function isResetPath(pathname: string): boolean {
+  return pathname === RESET_PATH;
 }
 
 /**
- * The token in `#/reset-password?token=…`, or an empty string.
+ * The token in `/reset-password#token=…`, or an empty string.
+ *
+ * The one thing still kept in the fragment now that the routes are real paths,
+ * and for the reason the fragment exists: the browser does not send it. A token
+ * in the query string would be written into this server's access log, into any
+ * proxy in front of it, and into the `Referer` of the next request the page
+ * makes — three copies of a credential that is good enough to change somebody's
+ * password.
  *
  * Exported and separate from the component because "is this a reset link" is a
- * routing question that `App` has to answer before rendering anything.
+ * routing question that `App` has to answer before rendering anything. Older
+ * links, which carried the whole route in the fragment, are rewritten into this
+ * shape before anything reads them — see `migrateLegacyAddress`.
  */
 export function tokenFromHash(hash: string): string {
-  const [, query] = hash.split('?');
+  if (!hash.startsWith('#')) return '';
 
-  if (!isResetHash(hash) || !query) return '';
-
-  return new URLSearchParams(query).get('token') ?? '';
+  return new URLSearchParams(hash.slice(1)).get('token') ?? '';
 }
 
 interface Props {
@@ -106,7 +102,7 @@ export function ResetPassword({ token, onDone }: Props) {
       // The hash goes first. Left in place, a refresh would land back here with
       // a token the server has already spent, which reads as "the link is
       // broken" on the screen of somebody who just used it successfully.
-      window.location.hash = '#/profile';
+      go('/profile', true);
       onDone();
     } catch (error) {
       setFailure(error instanceof ApiError ? error.message : t('reset.failed'));

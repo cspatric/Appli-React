@@ -5,7 +5,7 @@
   "description": "Cole o anúncio de uma vaga e leia o currículo montado para ela.",
   "lang": "pt-BR",
   "dir": "ltr",
-  "start_url": "/#/generate",
+  "start_url": "/generate",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui", "browser"],
@@ -22,19 +22,19 @@
     {
       "name": "Gerar currículo",
       "short_name": "Gerar",
-      "url": "/#/generate",
+      "url": "/generate",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Sobre mim",
       "short_name": "Perfil",
-      "url": "/#/profile",
+      "url": "/profile",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Roadmap",
       "short_name": "Roadmap",
-      "url": "/#/roadmap",
+      "url": "/roadmap",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]

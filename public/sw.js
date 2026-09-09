@@ -104,8 +104,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Every navigation is the same document — routing is the hash, which the
-  // server never sees — so all of them are keyed on `/`.
+  // Every navigation is the same document. The routes are real paths now and
+  // the server answers all of them with one `index.html`, so they are still
+  // keyed on `/`: one shell in the cache, whichever address a cold start began
+  // at, and no per-route copy to go stale on the next deploy.
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, '/'));
 

@@ -21,14 +21,22 @@ import { Plans } from './components/Plans';
 import { Refer } from './components/Refer';
 import { Onboarding } from './components/Onboarding';
 import { Roadmap } from './components/Roadmap';
-import { ResetPassword, isResetHash, tokenFromHash } from './components/ResetPassword';
+import { ResetPassword, isResetPath, tokenFromHash } from './components/ResetPassword';
 import { SignInGate } from './components/SignInGate';
 import { useCheckout } from './hooks/useCheckout';
 import { useCredits } from './hooks/useCredits';
 import { useGeneration } from './hooks/useGeneration';
 import { useSession } from './hooks/useSession';
 import type { EditableSection } from './api/client';
-import { definitionFor, hashFor, routeFromHash, type Mode, type Section } from './sections';
+import {
+  definitionFor,
+  go,
+  migrateLegacyAddress,
+  pathFor,
+  routeFromPath,
+  type Mode,
+  type Section,
+} from './sections';
 import { I18nProvider, useT } from './i18n';
 
 /**
@@ -76,7 +84,15 @@ export function App() {
 function Shell() {
   const t = useT();
   const session = useSession();
-  const [route, setRoute] = useState(() => routeFromHash(window.location.hash));
+  const [route, setRoute] = useState(() => {
+    // Before the first read of the address, and only ever a no-op after the
+    // first time: an old `/#/planos` link is rewritten to `/plans` in place, so
+    // everything below this line only ever sees a current address. Safe in an
+    // initialiser — it touches history and nothing in React.
+    migrateLegacyAddress();
+
+    return routeFromPath(window.location.pathname);
+  });
   const [profile, setProfile] = useState<ProfileOverview | null>(null);
   const [history, setHistory] = useState<ResumeSummary[]>([]);
 
@@ -87,16 +103,17 @@ function Shell() {
   // The hash is the source of truth, so the back button and a pasted link both
   // land where they should.
   useEffect(() => {
-    const follow = () => setRoute(routeFromHash(window.location.hash));
-    window.addEventListener('hashchange', follow);
+    // `popstate` for the back and forward buttons, and for `go`, which
+    // dispatches one by hand so a click and a back button arrive the same way.
+    const follow = () => setRoute(routeFromPath(window.location.pathname));
+    window.addEventListener('popstate', follow);
 
-    return () => window.removeEventListener('hashchange', follow);
+    return () => window.removeEventListener('popstate', follow);
   }, []);
 
   const navigate = useCallback(
     (section: Section, mode: Mode = 'index', target?: EditableSection, detail?: string) => {
-      window.location.hash = hashFor(section, mode, target, detail);
-      setRoute({ section, mode, target, detail });
+      go(pathFor(section, mode, target, detail));
     },
     [],
   );
@@ -166,13 +183,47 @@ function Shell() {
     [profile, reloadProfile, t],
   );
 
+  //: Opening one is a navigation, and the effects below do the loading.
   const openResume = useCallback(
-    (id: number) => {
-      void open(id);
-      navigate('generate');
-    },
-    [open, navigate],
+    (id: string) => navigate('generate', 'index', undefined, id),
+    [navigate],
   );
+
+  /*
+   * The resume on screen and the address, kept in step in both directions.
+   *
+   * The generator used to be the one page whose address said nothing about what
+   * was on it: `/generate` while the layouts were being picked, and still
+   * `/generate` with a finished resume below them. Which meant the finished
+   * resume could not be linked to, a reload lost it, and the back button out of
+   * one went to another section rather than back to the list.
+   *
+   * Two effects rather than one call site, because there are two ways in and
+   * they have to agree. Someone opening a resume from the list navigates and
+   * the first effect fetches it; a generation that finishes has the resume
+   * before the address knows about it, and the second writes the id in. They
+   * cannot chase each other: each stops as soon as the two names match.
+   */
+  const { section, mode, target, detail } = route;
+  const shown = generation.resume?.id;
+
+  useEffect(() => {
+    if (section !== 'generate' || !detail) return;
+
+    // The id in the URL is the résumé's public identifier and is opaque here:
+    // it was a row number, it is a uuid now, and this code has no business
+    // knowing which. Parsing it as a number is what put `/generate/NaN` in the
+    // address bar the moment the ids stopped being integers.
+    if (shown === detail) return;
+
+    void open(detail);
+  }, [section, detail, shown, open]);
+
+  useEffect(() => {
+    if (section !== 'generate' || !shown || String(shown) === detail) return;
+
+    navigate('generate', 'index', undefined, String(shown));
+  }, [section, detail, shown, navigate]);
 
   if (session.loading) return <Loading />;
 
@@ -181,7 +232,7 @@ function Shell() {
   // they have no key to. Checked on the raw hash rather than through `route`,
   // because the section table has no entry for it and should not: it is not a
   // destination anybody navigates to, it is where one email lands.
-  if (isResetHash(window.location.hash)) {
+  if (isResetPath(window.location.pathname)) {
     return (
       <ResetPassword token={tokenFromHash(window.location.hash)} onDone={session.refresh} />
     );
@@ -209,16 +260,18 @@ function Shell() {
   // nothing to navigate yet, and a wizard framed by a sidebar reads as a page
   // somebody wandered into rather than the way in.
   //
-  // `#/onboarding` reaches it deliberately too, which is what lets somebody who
+  // `/onboarding` reaches it deliberately too, which is what lets somebody who
   // skipped pick the thread up later. The section table does not know that
   // hash, so it never appears in the navigation.
-  if (justRegistered || window.location.hash === '#/onboarding') {
+  if (justRegistered || window.location.pathname === '/onboarding') {
     return (
       <Onboarding
         onDone={() => {
-          // The hash has to go first: refreshing while it still says
-          // `#/onboarding` would land back here.
-          if (window.location.hash === '#/onboarding') window.location.hash = '#/profile';
+          // The address has to go first: refreshing while it still says
+          // `/onboarding` would land back here. Replaced rather than pushed —
+          // the questions are answered, and the back button should not walk
+          // into them again.
+          if (window.location.pathname === '/onboarding') go('/profile', true);
           setJustRegistered(false);
           void session.refresh();
           reloadProfile();
@@ -227,7 +280,6 @@ function Shell() {
     );
   }
 
-  const { section, mode, target, detail } = route;
   const definition = definitionFor(section);
 
   return (
@@ -334,7 +386,7 @@ function Shell() {
             credits={credits}
             flow={checkout}
             // Which plan is being paid for is read from the URL rather than
-            // held beside it. `#/plans/season` is the checkout for that plan:
+            // held beside it. `/plans/season` is the checkout for that plan:
             // the address can be sent and reloaded, and the back button closes
             // the form, which is what a back button out of a payment screen is
             // expected to do. A code the catalogue does not carry matches

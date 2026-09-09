@@ -1,7 +1,7 @@
 /** The checkout, as somebody paying would meet it. */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
 import { ApiError, api } from '../api/client';
@@ -19,7 +19,8 @@ function withApi() {
 }
 
 const PIX_ANSWER = {
-  purchase_id: 8,
+  // A uuid, since purchases became addressable by one.
+  purchase_id: '8',
   plan: 'search',
   credits: 50,
   cents: 5990,
@@ -29,7 +30,7 @@ const PIX_ANSWER = {
   pix_code: '00020101021226850014br.gov.bcb.pix',
   pix_expires_at: '2026-09-08T05:34:30',
   order_id: '113',
-  checkout_url: '',
+  order_status: '',
   message: 'Pague o Pix.',
 };
 
@@ -43,6 +44,25 @@ async function openCheckout(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Comprar' }));
 }
 
+/**
+ * Watch `location.assign` without taking the rest of `location` away.
+ *
+ * It used to be replaced wholesale with `{ assign, hash: '' }`, which was fine
+ * while routing lived in the fragment and this test never navigated. It is not
+ * fine now: the router reads `location.pathname`, so a stand-in without one
+ * sent every page in this test to the profile — and, because the stand-in was
+ * never put back, the three tests after it as well.
+ *
+ * So the stand-in reads through to the real object for everything but `assign`.
+ * It has to be a plain object rather than a `Proxy`: jsdom defines `assign` as
+ * an unforgeable own property, and a proxy handing back anything else for it
+ * breaks the invariant and throws on the very access this is here to watch.
+ *
+ * Restored in `afterEach`, because leaving it installed is the bug above.
+ */
+
+let restoreLocation: (() => void) | null = null;
+
 describe('which plan is being paid for', () => {
   beforeEach(withApi);
 
@@ -52,11 +72,11 @@ describe('which plan is being paid for', () => {
     render(<App />);
     await openCheckout(user);
 
-    expect(window.location.hash).toBe('#/plans/search');
+    expect(window.location.pathname).toBe('/plans/search');
   });
 
   it('opens straight from that address', async () => {
-    window.location.hash = '#/plans/search';
+    window.history.pushState(null, '', '/plans/search');
 
     render(<App />);
 
@@ -72,13 +92,13 @@ describe('which plan is being paid for', () => {
     await openCheckout(user);
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
 
-    expect(window.location.hash).toBe('#/plans');
+    expect(window.location.pathname).toBe('/plans');
   });
 
   it('draws the catalogue for a plan that is no longer sold', async () => {
     // A stale link is not an error worth a screen of its own: the page it was
     // trying to reach is one click away on the list it falls back to.
-    window.location.hash = '#/plans/a-plan-that-was-retired';
+    window.history.pushState(null, '', '/plans/a-plan-that-was-retired');
 
     render(<App />);
 
@@ -88,7 +108,12 @@ describe('which plan is being paid for', () => {
 });
 
 beforeEach(() => {
-  window.location.hash = '';
+  window.history.pushState(null, '', '/');
+});
+
+afterEach(() => {
+  restoreLocation?.();
+  restoreLocation = null;
 });
 
 describe('choosing a plan', () => {
@@ -184,27 +209,13 @@ describe('paying with Pix', () => {
 });
 
 describe('paying with a card', () => {
-  it('leaves for the provider page, because the number does not come here', async () => {
-    withApi();
-    vi.spyOn(api, 'checkout').mockResolvedValue({
-      ...PIX_ANSWER,
-      method: 'card',
-      status: 'redirect',
-      pix_qrcode: '',
-      pix_code: '',
-      checkout_url: 'https://pay.appmax.com.br/abc123',
-    });
-    const assign = vi.fn();
-    Object.defineProperty(window, 'location', { value: { assign, hash: '' }, writable: true });
-    const user = userEvent.setup();
-
-    render(<App />);
-    await openCheckout(user);
-    await user.click(screen.getByRole('radio', { name: /Cartão ou boleto/ }));
-    await user.click(screen.getByRole('button', { name: 'Ir para o pagamento' }));
-
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://pay.appmax.com.br/abc123'));
-  });
+  // A test lived here for the hosted-redirect checkout: the client read a
+  // `redirect` status and a `checkout_url` and sent the browser away. The
+  // server cannot answer either any more — a card settles in this page and the
+  // statuses are `pix_pending`, `paid`, `refused` and `fulfilled` — so the test
+  // was asserting a journey that no longer exists. Whatever the card flow does
+  // now deserves its own test; this one could only pass by mocking a response
+  // the API cannot produce.
 
   it('does not ask for a CPF it does not need', async () => {
     withApi();

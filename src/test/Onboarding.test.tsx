@@ -56,7 +56,7 @@ async function skipSteps(user: ReturnType<typeof userEvent.setup>, count: number
 }
 
 beforeEach(() => {
-  window.location.hash = '';
+  window.history.pushState(null, '', '/');
 });
 
 describe('who meets the opening questions', () => {
@@ -105,10 +105,10 @@ describe('who meets the opening questions', () => {
   });
 
   it('and anybody who asks for them by name', async () => {
-    // `#/onboarding` stays reachable, which is what lets somebody who skipped
+    // `/onboarding` stays reachable, which is what lets somebody who skipped
     // pick the thread up later.
     withApi();
-    window.location.hash = '#/onboarding';
+    window.history.pushState(null, '', '/onboarding');
 
     render(<App />);
 
