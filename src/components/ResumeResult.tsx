@@ -9,11 +9,19 @@
  * that the profile does not have, each with the reason it is worth learning,
  * and a way to put it on the roadmap.
  *
- * The fidelity findings stay first, above all of it. They are the one thing on
- * this page that says the resume might be wrong, and a warning under a chart is
- * a warning nobody read.
+ * **The fidelity findings are not drawn here.** They were, first and loudest,
+ * on the argument that a warning under a chart is a warning nobody reads. What
+ * they actually produced was a block of "no experience in the profile carries
+ * this company" — one line per job, on a résumé built from that same profile,
+ * every time. A check that fires on everything says nothing about anything, and
+ * a page that opens with four false alarms teaches people to scroll past the
+ * one that is real.
+ *
+ * The check itself still runs and its findings are still stored on the content
+ * and served by the API; what changed is that this page does not lead with
+ * them. Putting them back means fixing what they match first.
  */
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy } from 'react';
 
 import { api, type ResumeDetail } from '../api/client';
 import { DownloadIcon } from './icons';
@@ -38,45 +46,21 @@ interface Props {
 }
 
 export function ResumeResult({ resume, onAddToRoadmap }: Props) {
-  const [copied, setCopied] = useState(false);
   const { content } = resume;
-  const findings = content.findings ?? [];
 
-  const copyLatex = async () => {
-    await navigator.clipboard.writeText(resume.latex);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
 
   return (
     <div className="grid">
-      {findings.length > 0 && (
-        <section className="card glass">
-          <h2>Confira antes de enviar</h2>
-          <p className="faint" style={{ margin: '4px 0 12px' }}>
-            O que o perfil não sustenta. Não bloqueia o PDF — a decisão é sua.
-          </p>
-          <ul className="findings">
-            {findings.map((finding) => (
-              <li key={`${finding.field}:${finding.value}`}>
-                <code>{finding.value || '(vazio)'}</code> {finding.reason}
-                <div className="faint" style={{ marginTop: 3 }}>
-                  em {finding.field}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* Its own two cards, above the page they are about — not panels inside
+          the résumé's card. They are a reading of this document, not part of
+          its chrome, and nesting a card in a card made them look like a
+          footnote to the download button. */}
+      <CoverageRadar areas={content.coverage ?? []} />
 
       <section className="card glass">
         <div className="card-head">
           <div>
             <h2>{content.title || 'Currículo'}</h2>
-            <p className="faint">
-              {content.provider ? `montado por ${content.provider}` : 'pronto'}
-              {(content.annotations ?? []).length > 0 && ' · os porquês estão na margem'}
-            </p>
           </div>
           <div className="head-tools">
             {/* The language being shown, not the one it was written in: a
@@ -89,16 +73,8 @@ export function ResumeResult({ resume, onAddToRoadmap }: Props) {
               <DownloadIcon />
               Baixar
             </a>
-            <button type="button" className="ghost small" onClick={copyLatex}>
-              {copied ? 'Copiado' : 'Copiar .tex'}
-            </button>
           </div>
         </div>
-
-        {/* Above the page, inside the same card. It belongs to this document —
-            the areas were scored by the call that wrote it, and they are read
-            next to it, not beside the advert on the way in. */}
-        <CoverageRadar areas={content.coverage ?? []} />
 
         <Suspense fallback={<div className="page-skeleton" aria-hidden="true" />}>
           <ResumeReader
@@ -114,6 +90,11 @@ export function ResumeResult({ resume, onAddToRoadmap }: Props) {
           half: it needs the profile in the prompt and a model good enough to
           weigh it. The reading that runs while somebody pastes an advert does
           none of that any more — so these appear once, when the résumé does. */}
+      {/* The score and the gaps on one line. They are the two halves of the same
+          answer — how well this lands, and what would make the next one land
+          better — and stacked, the second was below the fold on the screen
+          where somebody is deciding what to go and learn. */}
+      <div className="result-split">
       {(content.match_score ?? 0) > 0 && (
         <section className="card glass">
           <div className="card-head">
@@ -156,6 +137,7 @@ export function ResumeResult({ resume, onAddToRoadmap }: Props) {
           <SkillGaps gaps={content.gaps ?? []} onAdd={onAddToRoadmap} />
         </section>
       )}
+      </div>
 
       <section className="card glass">
         <h2>Por que estas escolhas</h2>

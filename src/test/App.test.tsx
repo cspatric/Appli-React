@@ -1121,17 +1121,26 @@ describe('gerar currículo', () => {
     expect(form.getByRole('button', { name: 'Gerar currículo' })).toBeEnabled();
   });
 
-  it('locks again when the posting is edited under a reading', async () => {
-    // A match score for the previous advert is worse than no score at all.
+  it('will not let the posting be edited once it has been read', async () => {
+    // It used to allow it and re-lock the button, on the argument that a
+    // reading of the previous advert is worse than none. Not letting the text
+    // move is the stronger version of the same argument: the panel beside it
+    // describes *this* text, and every keystroke under a reading bought a
+    // fresh one of something nobody asked to have read again. Going back is
+    // how somebody changes it.
     withApi();
     const user = userEvent.setup();
 
     render(<App />);
-    const form = await goToForm(user);
+    await goToForm(user);
     await paste(user);
-    await user.type(screen.getByLabelText('Texto da vaga'), ' e mais uma linha');
 
-    expect(form.getByRole('button', { name: 'Gerar currículo' })).toBeDisabled();
+    const box = screen.getByLabelText('Texto da vaga');
+    expect(box).toHaveAttribute('readonly');
+
+    await user.type(box, ' e mais uma linha');
+
+    expect(box).toHaveValue('x'.repeat(60));
   });
 
   it('sends the layout and the reading it was decided from', async () => {
@@ -1170,7 +1179,6 @@ describe('gerar currículo', () => {
 
     const spent = await form.findByRole('button', { name: 'Currículo gerado' });
     expect(spent).toBeDisabled();
-    expect(form.getByText(/Esta vaga já foi respondida/)).toBeInTheDocument();
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
@@ -1360,7 +1368,16 @@ describe('gerar currículo', () => {
     );
   });
 
-  it('puts what does not line up above the resume', async () => {
+  it('does not open the page with the fidelity findings', async () => {
+    // They used to lead this screen, on the argument that a warning under a
+    // chart is a warning nobody reads. What they produced in practice was a
+    // block of "no experience in the profile carries this company" — one line
+    // per job, on a résumé built from that same profile, every time. A check
+    // that fires on everything says nothing about anything, and four false
+    // alarms at the top teach somebody to scroll past the one that is real.
+    //
+    // The check still runs and the findings are still on the content and on
+    // the API; this page just does not lead with them.
     withApi();
     const flagged = resume();
     flagged.content.findings = [
@@ -1376,7 +1393,11 @@ describe('gerar currículo', () => {
     await paste(user);
     await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
 
-    expect(await screen.findByText('Confira antes de enviar')).toBeInTheDocument();
+    // The page arrives...
+    await screen.findByRole('heading', { name: /Backend Engineer/ });
+    // ...without the block, and without the finding it would have carried.
+    expect(screen.queryByText('Confira antes de enviar')).not.toBeInTheDocument();
+    expect(screen.queryByText(/nenhuma família do perfil/)).not.toBeInTheDocument();
   });
 
   it('reports a failure with the reason the server gave', async () => {

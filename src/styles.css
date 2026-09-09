@@ -627,26 +627,6 @@ code {
 :root[data-theme='dark'] .hero-badge.is-ready,
 :root:not([data-theme='light']) .hero-badge.is-ready { color: #4ade80; }
 
-/* Inline after the badge by default, which is where it belongs on a phone. The
-   wide-screen rule below lifts it to the corner. */
-.hero-info {
-  display: grid; place-items: center;
-  width: 32px; height: 32px; margin: 8px 0 0; padding: 0;
-  border: 0; border-radius: 50%;
-  background: var(--surface-sunken); color: var(--ink-faint);
-}
-.hero-info:hover { background: var(--surface-sunken); color: var(--ink); }
-@media (min-width: 561px) {
-  /* The corner of the card, out of the flow: beside the name there is room for
-     it, and in the flow it pushed the links down a line. */
-  .hero { position: relative; }
-  .hero-info { position: absolute; top: 66px; right: 16px; margin: 0; background: transparent; }
-}
-
-.hero-note {
-  margin: 0; padding: 0 20px 20px;
-  font-size: 13px; color: var(--ink-soft); max-width: 62ch;
-}
 
 .hero-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .hero-links a, .hero-links span {
@@ -1812,6 +1792,8 @@ button.small { padding: 7px 13px; font-size: 13px; }
   --series-asked: #0d9488;
   --series-shown: #7c3aed;
   --viz-grid: rgba(70, 40, 130, .11);
+  /* The card the chart sits on: this is what a marker's ring is painted with,
+     so an overlap reads as two marks rather than one blob. */
   --viz-surface: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
@@ -1827,6 +1809,34 @@ button.small { padding: 7px 13px; font-size: 13px; }
   --series-shown: #8b5cf6;
   --viz-grid: rgba(255, 255, 255, .12);
   --viz-surface: #131314;
+}
+
+/* The score and the gaps, side by side. Two halves of one answer: how well this
+   résumé lands, and what would make the next one land better. Stacked, the
+   second sat below the fold on exactly the screen where somebody is deciding
+   what to go and learn. */
+.result-split {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px; align-items: start;
+}
+@media (max-width: 1000px) { .result-split { grid-template-columns: minmax(0, 1fr); } }
+
+/* Two panels on one line: the numbers on the left, the shape on the right.
+   They answer different questions — "what is the value" and "where is the
+   gap" — and stacked they made a reader scroll between two halves of one
+   thought. Each carries its own edge, so they read as two things rather than
+   one block with a rule through it. */
+.coverage-split {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px; align-items: start; margin: 4px 0 18px;
+}
+.coverage-panel { min-width: 0; }
+.coverage-panel > h2 { margin: 0 0 12px; }
+.coverage-panel .radar-table { margin-top: 0; }
+/* One column on a narrow screen, numbers first: a value is readable at any
+   width and a radar at this size is not. */
+@media (max-width: 900px) {
+  .coverage-split { grid-template-columns: minmax(0, 1fr); }
 }
 
 .radar-figure { margin: 4px 0 0; display: grid; justify-items: center; gap: 8px; }
@@ -1870,7 +1880,10 @@ button.small { padding: 7px 13px; font-size: 13px; }
 .radar-table tbody tr.is-on { background: var(--on-card); }
 .radar-table td { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .radar-table td b { color: var(--ink); font-weight: 650; }
-.radar-note { margin: 10px 0 0; font-size: 11.5px; }
+/* Holds its line whether or not anything is hovered: a caption that appears
+   under the cursor and pushes the card taller is a card that jumps while
+   somebody reads it. */
+.radar-note { margin: 10px 0 0; font-size: 11.5px; min-height: 1.4em; }
 
 /* A password and the eye that reveals it. The input keeps its own styling from
    whichever form it is in; this only makes room on the right for the button and
@@ -2408,6 +2421,12 @@ button.link {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 12px; margin-top: 18px;
 }
+.form-go { display: flex; justify-content: flex-end; margin-top: 16px; }
+/* The "your profile is empty" dialog: a sentence, a reassurance, two buttons. */
+.empty-dialog { max-width: 520px; display: grid; gap: 10px; }
+.empty-dialog p { margin: 0; line-height: 1.55; }
+.empty-dialog .save-bar { margin-top: 8px; }
+
 .link-note { margin-top: 10px; }
 /* Under a failure: the retry, when there is one worth offering, and the paste
    box, which is always the way out. */

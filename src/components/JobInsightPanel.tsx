@@ -47,14 +47,14 @@ function Pay({ insight, t, locale }: { insight: JobInsight; t: Translate; locale
   const low = insight.pay_low ?? 0;
   const high = insight.pay_high ?? 0;
 
-  if (low <= 0 && high <= 0) {
-    return (
-      <div className="insight-block">
-        <h3>{t('insight.pay')}</h3>
-        <p className="faint">{t('insight.noPay')}</p>
-      </div>
-    );
-  }
+  // Nothing at all, rather than an apology. This block used to read "the
+  // posting does not say, and I did not risk a number", which is the one answer
+  // that helps with nothing: somebody is deciding whether a vacancy is worth
+  // their time. The reading is required to estimate now — the schema demands
+  // the range and the prompt says never 0 — so this branch is the model
+  // ignoring both, and a blank space is a smaller lie than a sentence
+  // explaining that it gave up.
+  if (low <= 0 && high <= 0) return null;
 
   const range = low > 0 && high > 0 && high !== low
     ? `${money(low, insight.pay_currency ?? '', locale)} – ${money(high, insight.pay_currency ?? '', locale)}`

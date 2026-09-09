@@ -83,8 +83,45 @@ export function CoverageRadar({ areas }: { areas: CoverageArea[] }) {
   const active = hovered === null ? null : areas[hovered];
 
   return (
-    <div className="insight-block viz-root">
-      <h3>{t('insight.whereItFits')}</h3>
+    // Two panels side by side, not one block with the chart stacked on the
+    // table. They answer different questions — "what shape is this" and "what
+    // is the number" — and a reader going back and forth between them should
+    // not have to scroll to do it.
+    <div className="coverage-split viz-root">
+      <section className="card glass coverage-panel">
+        <h2>{t('insight.whereItFits')}</h2>
+        {/* The numbers, readable. A radar answers what shape this is; a value
+            comes off a table. It is also the view that works with no colour at
+            all, which is why it is a peer of the chart and not a footnote. */}
+        <table className="radar-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('insight.area')}</th>
+              <th scope="col">{t('insight.asked')}</th>
+              <th scope="col">{t('insight.shown')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {areas.map((area, index) => (
+              <tr
+                key={area.area}
+                className={hovered === index ? 'is-on' : undefined}
+                onMouseEnter={() => setHovered(index)}
+                onMouseLeave={() => setHovered(null)}
+              >
+                <th scope="row">{area.area}</th>
+                <td>{area.required ?? 0}</td>
+                <td>
+                  <b>{area.covered ?? 0}</b>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="card glass coverage-panel">
+        <h2>{t('insight.theShape')}</h2>
 
       <figure className="radar-figure">
         <svg
@@ -154,44 +191,20 @@ export function CoverageRadar({ areas }: { areas: CoverageArea[] }) {
         </figcaption>
       </figure>
 
-      {/* The same numbers, readable. A radar answers "what shape is this"; a
-          value comes off a table. It is also the view that works with no
-          colour at all. */}
-      <table className="radar-table">
-        <thead>
-          <tr>
-            <th scope="col">{t('insight.area')}</th>
-            <th scope="col">{t('insight.asked')}</th>
-            <th scope="col">{t('insight.shown')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {areas.map((area, index) => (
-            <tr
-              key={area.area}
-              className={hovered === index ? 'is-on' : undefined}
-              onMouseEnter={() => setHovered(index)}
-              onMouseLeave={() => setHovered(null)}
-            >
-              <th scope="row">{area.area}</th>
-              <td>{area.required ?? 0}</td>
-              <td>
-                <b>{area.covered ?? 0}</b>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <p className="faint radar-note" aria-live="polite">
-        {active
-          ? t('insight.areaReading', {
-              area: active.area,
-              asked: active.required ?? 0,
-              shown: active.covered ?? 0,
-            })
-          : t('insight.radarNote')}
-      </p>
+        {/* Only what is under the cursor. The line that used to live here when
+            nothing was — "each axis runs 0 to 10, where the vacancy's outline
+            reaches past yours is what is missing" — explained a chart that the
+            legend and the table beside it already explain. */}
+        <p className="faint radar-note" aria-live="polite">
+          {active
+            ? t('insight.areaReading', {
+                area: active.area,
+                asked: active.required ?? 0,
+                shown: active.covered ?? 0,
+              })
+            : ''}
+        </p>
+      </section>
     </div>
   );
 }
