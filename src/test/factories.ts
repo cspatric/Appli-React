@@ -139,6 +139,13 @@ export const insight = (overrides: Partial<JobInsight> = {}): JobInsight => ({
   match_summary: 'O trabalho com Python bate.',
   strengths: ['FastAPI'],
   gaps: [{ skill: 'Kubernetes', why: 'Você já entrega em Docker; orquestrar é o passo seguinte.' }],
+  dimensions: [
+    { area: 'Python', required: 9, covered: 8 },
+    { area: 'Infra', required: 7, covered: 4 },
+    { area: 'Dados', required: 6, covered: 6 },
+    { area: 'Observabilidade', required: 5, covered: 2 },
+    { area: 'Liderança', required: 4, covered: 5 },
+  ],
   provider: 'nova',
   language: 'pt',
   link: '',

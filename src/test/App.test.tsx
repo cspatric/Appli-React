@@ -1742,7 +1742,7 @@ describe('minha conta', () => {
       // typed against the generated schema, so leaving it out stopped
       // compiling the moment the types were regenerated against a server that
       // had already started sending it.
-      resumes: 3, credit_entries: 2, purchases: 1, model_calls: 9, profile_rows: 12,
+      resumes: 3, credit_entries: 2, purchases: 1, model_calls: 9, profile_rows: 12, photos: 1,
     });
     const user = userEvent.setup();
 

@@ -691,6 +691,157 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile photograph
+         * @description The picture as bytes, from this origin. Not a link to the provider's avatar
+         *         host: that would have to be allowed by the content security policy, would
+         *         tell that host who is looking at what, and expires.
+         *
+         *         404 when there is none, which is what the page draws the fallback avatar on.
+         *         Cached privately for a short while and revalidated with an `ETag`: this is
+         *         on every screen, and it changes about once a year.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file itself. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Replace the profile photograph
+         * @description One `multipart/form-data` field named `file`. PNG, JPEG or WebP, up to 2 MB.
+         *
+         *         The type is read from the first bytes of the file and not from the request:
+         *         a browser sends whatever it likes in `Content-Type`, and SVG — a document
+         *         that can carry script — is refused for that reason rather than for its size.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file itself. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Remove the profile photograph
+         * @description Back to the drawn avatar. A later sign-in through a provider may put its own
+         *         picture back, which is the point: removing is "I do not want this one", and
+         *         an account with no photograph is one the provider may still have a face for.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file itself. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile/{section}": {
         parameters: {
             query?: never;
@@ -1188,7 +1339,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/templates/{code}/example.pdf": {
+    "/api/templates/{code}/example.svg": {
         parameters: {
             query?: never;
             header?: never;
@@ -1196,20 +1347,23 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One layout, as a real PDF
-         * @description The layout rendered with the profile's own records and compiled by the same
-         *         compiler that produces the finished article — so choosing a layout is
-         *         looking at a page rather than at a drawing of one.
+         * One layout, as a picture of a finished page
+         * @description The layout rendered through the same template and compiled by the same
+         *         compiler that produces the finished article, then drawn as an SVG — so
+         *         choosing a layout is looking at a page rather than at a sketch of one.
          *
-         *         No model runs. The content is taken, not chosen: the first two jobs, the
-         *         first project, the newest certificate, the skill families as they are
-         *         written. The summary paragraph says what the document is, because that
-         *         paragraph is the one part a real generation writes from scratch and filling
-         *         it with plausible prose would mean inventing a claim to demonstrate a font.
+         *         **The person on it is fictional and the same for everybody.** A preview
+         *         built from the visitor's own profile showed a blank sheet to exactly the
+         *         people who had not filled one in yet, and read a name and a phone number to
+         *         answer a question about typography.
          *
-         *         Cached on disk per layout and language, in a folder the compiler sweeps
-         *         daily. Answers 503 where there is no LaTeX installed, which is the same
-         *         condition `compiler_available` reports on the profile.
+         *         An SVG rather than a PDF: a PDF arrives wrapped in the browser's own viewer,
+         *         and on a phone frequently does not render inline at all. The vector is the
+         *         compiler's own output, sharp at any zoom, and roughly 8 KB gzipped.
+         *
+         *         No model runs. Cached on disk per layout and language, in a folder the
+         *         compiler sweeps daily. Answers 503 where there is no LaTeX or no Poppler,
+         *         which is what `compiler_available` reports on the profile.
          */
         get: {
             parameters: {
@@ -1957,6 +2111,12 @@ export interface components {
              */
             model_calls: number;
             /**
+             * Photos
+             * @description Profile photographs deleted. One, or none.
+             * @default 0
+             */
+            photos: number;
+            /**
              * Profile Rows
              * @description Profile rows deleted: the header, skills, languages, entries and roadmap.
              * @default 0
@@ -2286,6 +2446,33 @@ export interface components {
             title: string;
         };
         /**
+         * InsightArea
+         * @description One axis of the radar: what the posting asks, and what the profile shows.
+         *
+         *     Two numbers rather than one because the useful picture is where they differ.
+         *     A single "fit per area" score would be the match score cut into pieces, and
+         *     a chart of it says nothing the number above it did not.
+         */
+        InsightArea: {
+            /**
+             * Area
+             * @description The area, at most three words, in the reading's language.
+             */
+            area: string;
+            /**
+             * Covered
+             * @description How much the profile shows of it.
+             * @default 0
+             */
+            covered: number;
+            /**
+             * Required
+             * @description How hard the posting leans on it.
+             * @default 0
+             */
+            required: number;
+        };
+        /**
          * InsightReading
          * @description One reading's prose, in one language.
          */
@@ -2295,6 +2482,8 @@ export interface components {
              * @default
              */
             arrangement: string;
+            /** Dimensions */
+            dimensions?: components["schemas"]["InsightArea"][];
             /** Gaps */
             gaps?: components["schemas"]["SkillGap"][];
             /**
@@ -2359,6 +2548,11 @@ export interface components {
              * @default
              */
             created_at: string;
+            /**
+             * Dimensions
+             * @description Four to six areas, each scored for what the posting asks and what the profile shows. Empty on a reading taken before this existed, and on one where the model gave fewer than three usable areas — the page draws no chart rather than a triangle pretending to be a reading.
+             */
+            dimensions?: components["schemas"]["InsightArea"][];
             /**
              * Gaps
              * @description What the posting asks for that the profile does not show, and why it is worth closing.
