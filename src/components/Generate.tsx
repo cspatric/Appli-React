@@ -1,0 +1,344 @@
+/**
+ * Generating a resume, in two screens.
+ *
+ * **The first screen is the layout**, because it is the cheap decision: picking
+ * a page is free and reversible, pasting an advert is work, and spending a
+ * credit is money. Nobody should be choosing what their resume looks like while
+ * a model is already running. Under the layouts, the postings a resume has
+ * already been built for — the same list the Vagas section shows, because this
+ * is where somebody arrives asking "did I already apply to this one".
+ *
+ * **The second screen asks for the link, and nothing else.** One field, because
+ * the link is the thing somebody already has — it is the tab they are reading.
+ * The server opens it with a browser and a cheap model copies the advert out of
+ * the page, refusing anything that is not one specific vacancy. Pasting the text
+ * is still there, one line under the field, for the boards that sit behind a
+ * login.
+ *
+ * **The third screen is the advert**, with the text on the left — editable,
+ * because it came out of a page nobody here controls — and what a small model
+ * made of it on the right: the role, the pay, and a match score out of ten
+ * against the profile in the database.
+ *
+ * That reading is what unlocks the generate button. It exists so somebody can
+ * judge the vacancy *before* paying to answer it, and a button that spent the
+ * credit first would make the reading pointless.
+ *
+ * The step and the chosen layout live in this component's state rather than in
+ * the URL. They are steps in a flow, not places — "the picker with modern
+ * selected" is not a link anybody would send — and the way back is one button.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { api, type GenerationRequest, type JobInsight, type ResumeSummary, type ResumeTemplate } from '../api/client';
+import type { Credits } from '../hooks/useCredits';
+import type { Generation } from '../hooks/useGeneration';
+import { usePostingImport } from '../hooks/usePostingImport';
+import { usePostingReading } from '../hooks/usePostingReading';
+import { useI18n } from '../i18n';
+import { JobInsightPanel } from './JobInsightPanel';
+import { JobPostingForm } from './JobPostingForm';
+import { JobPostings } from './JobPostings';
+import { GenerateAside } from './GenerateAside';
+import { Generating } from './Generating';
+import { PastePosting } from './PastePosting';
+import { PostingLink } from './PostingLink';
+import { ResumeResult } from './ResumeResult';
+import { TemplateExample } from './TemplateExample';
+import { TemplatePicker, type CatalogueState } from './TemplatePicker';
+
+interface Props {
+  credits: Credits;
+  generation: Generation;
+  /** The postings already answered, shown under the layouts. */
+  history: ResumeSummary[];
+  onOpenResume: (id: number) => void;
+  /** Whether this server can make a PDF at all; the example needs one. */
+  compilerAvailable: boolean;
+  /**
+   * Whether this server can open a link. False sends the flow straight to the
+   * paste box: a link field that cannot work is worse than not offering one.
+   */
+  linkImportAvailable: boolean;
+  /** Puts a missing skill on the roadmap, where a plan cannot become a claim. */
+  onAddToRoadmap?: (skill: string) => Promise<void>;
+  onBuy: () => void;
+}
+
+export function Generate({
+  credits,
+  generation,
+  history,
+  onOpenResume,
+  compilerAvailable,
+  linkImportAvailable,
+  onAddToRoadmap,
+  onBuy,
+}: Props) {
+  const { t, locale } = useI18n();
+  const [templates, setTemplates] = useState<ResumeTemplate[]>([]);
+  const [catalogue, setCatalogue] = useState<CatalogueState>('loading');
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const [step, setStep] = useState<'model' | 'link' | 'posting'>('model');
+  const [posting, setPosting] = useState('');
+  const [link, setLink] = useState('');
+  const [language, setLanguage] = useState<GenerationRequest['language']>('en');
+  const [past, setPast] = useState<JobInsight | null>(null);
+  // A refused link opens the paste box by itself; this is only whether somebody
+  // has closed it again, to go and try a different link.
+  const [pasteClosed, setPasteClosed] = useState(false);
+
+  // The last reading that arrived, kept in a ref so a finished generation can
+  // adopt it. Without this, re-seeding the form from the saved resume can look
+  // to the reading hook like the text changed — and the ring and the gaps the
+  // person just generated against would vanish from under them.
+  const lastReading = useRef<JobInsight | null>(null);
+
+  // A link that produced an advert lands on the next screen with the text in
+  // it. Nothing is generated yet: the reading still has to run beside it, and
+  // the extraction is still editable.
+  const adopt = useCallback((found: { job_posting: string; final_url: string }) => {
+    setPosting(found.job_posting);
+    setStep('posting');
+  }, []);
+
+  const importer = usePostingImport(language, adopt, linkImportAvailable);
+  const { reset: forgetImport } = importer;
+
+  const loadTemplates = useCallback(() => {
+    setCatalogue('loading');
+
+    void api
+      .templates()
+      .then((listing) => {
+        setTemplates(listing.templates ?? []);
+        setCatalogue('ready');
+      })
+      // Said out loud rather than swallowed: an empty grid under a heading that
+      // promises models looks exactly like a deployment that has none.
+      .catch(() => setCatalogue('error'));
+  }, []);
+
+  useEffect(loadTemplates, [loadTemplates]);
+
+  const resume = generation.resume;
+  const { open: reopen } = generation;
+
+  // Opening a past generation fills the form with what produced it, layout
+  // included, so "generate again with one line changed" is one edit rather than
+  // a re-paste — and it goes straight to that screen.
+  useEffect(() => {
+    if (!resume) return;
+
+    setPosting(resume.job_posting);
+    setLanguage(resume.language as GenerationRequest['language']);
+    setChosen(resume.template ?? null);
+    setStep('posting');
+    setPast(lastReading.current);
+    forgetImport();
+
+    if (resume.insight_id) {
+      void api
+        .posting(resume.insight_id)
+        .then(setPast)
+        .catch(() => undefined);
+    }
+  }, [resume, forgetImport]);
+
+  // That posting was read once and paid for. Handing the stored reading to the
+  // hook fills the panel and stops the debounce from buying a second one.
+  const primed = useMemo(
+    () => (resume && past ? { posting: resume.job_posting, insight: past } : null),
+    [resume, past],
+  );
+
+  // The finished resume in the language the interface is reading.
+  //
+  // It is fetched again rather than translated here: the translation was made
+  // once, by a cheap model, and stored with its own LaTeX — so switching is one
+  // request and the PDF that comes back is a real document in that language.
+  // A language with no translation answers with the original, which is why this
+  // is safe to ask for unconditionally.
+  useEffect(() => {
+    if (!resume || resume.language === locale) return;
+    if (!(resume.languages ?? []).includes(locale)) return;
+
+    void reopen(resume.id, locale);
+    // `reopen` and not `generation`: the hook hands back a fresh object every
+    // render, so depending on it would run this on every render — and each run
+    // sets state, which is a render. That loop cost an afternoon once.
+  }, [resume, locale, reopen]);
+
+  const reading = usePostingReading(posting, language, link, primed);
+  const { forget } = reading;
+
+  useEffect(() => {
+    if (reading.insight) lastReading.current = reading.insight;
+  }, [reading.insight]);
+
+  // Trying another link is the other reasonable answer to a refusal, so a
+  // second attempt gets the popup again rather than failing quietly.
+  useEffect(() => {
+    if (importer.state === 'fetching') setPasteClosed(false);
+  }, [importer.state]);
+
+  const preview = templates.find((template) => template.code === previewing);
+
+  // A new posting deserves a new reading, and the old panel must not linger
+  // beside it.
+  const restart = useCallback(() => {
+    setPosting('');
+    setLink('');
+    setPast(null);
+    lastReading.current = null;
+    forget();
+    forgetImport();
+    generation.reset();
+    setStep('model');
+  }, [forget, forgetImport, generation]);
+
+  /** Straight to the text box, for a board that will not open. */
+  const pasteInstead = useCallback(() => {
+    forgetImport();
+    setStep('posting');
+  }, [forgetImport]);
+
+
+
+  if (step === 'model') {
+    return (
+      <div className="grid">
+        {/* Two columns at desk width and one on a phone, where the explanation
+            comes first: somebody scrolling wants to know what is about to
+            happen before they dwell on five sketches. */}
+        <div className="page-split">
+          <div className="grid page-main">
+            <TemplatePicker
+              templates={templates}
+              state={catalogue}
+              chosen={chosen}
+              onChoose={setChosen}
+              onPreview={setPreviewing}
+              onRetry={loadTemplates}
+              onStart={() => setStep(linkImportAvailable ? 'link' : 'posting')}
+            />
+
+          </div>
+
+          <GenerateAside />
+        </div>
+
+        {/* Outside the two-column split, so the table has the page's width. In
+            the left column its four columns were squeezed into 145px of title
+            and every posting read "Senior Back…". */}
+        <section className="card glass">
+          <div className="card-head">
+            <h2>{t('generate.answered')}</h2>
+          </div>
+          <JobPostings resumes={history} onOpen={onOpenResume} />
+        </section>
+
+        {preview && (
+          <TemplateExample
+            code={preview.code}
+            name={preview.name}
+            possible={compilerAvailable}
+            onClose={() => setPreviewing(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  if (step === 'link') {
+    return (
+      <div className="grid">
+        <PostingLink
+          link={link}
+          onLink={setLink}
+          importer={importer}
+          onPasteInstead={pasteInstead}
+        />
+
+        {/* The way out arrives already open. A refused link is a dead end, and
+            the only useful thing at that moment is the box to paste into. */}
+        {importer.state === 'error' && !pasteClosed && (
+          <PastePosting
+            reason={importer.error}
+            onPasted={(text) => {
+              setPosting(text);
+              setStep('posting');
+            }}
+            onClose={() => setPasteClosed(true)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid">
+      {credits.enabled && credits.balance === 0 && (
+        <p className="status danger">
+          {t('generate.noCredits')}{' '}
+          <button type="button" className="link" onClick={onBuy}>
+            {t('generate.choosePlan')}
+          </button>{' '}
+          {t('generate.toKeepGenerating')}
+        </p>
+      )}
+
+      <div className="grid posting-split">
+        <JobPostingForm
+          busy={generation.phase === 'working'}
+          template={chosen ?? 'classic'}
+          posting={posting}
+          language={language}
+          onPosting={setPosting}
+          onLanguage={setLanguage}
+          reading={reading}
+          imported={importer.imported}
+          onSubmit={(payload) => void generation.generate(payload)}
+        />
+
+        <JobInsightPanel reading={reading} />
+      </div>
+
+      {generation.phase === 'working' && <Generating />}
+
+      {generation.error && (
+        <p className="status danger" role="status">
+          {generation.error}
+        </p>
+      )}
+
+      {resume && generation.phase === 'done' ? (
+        <>
+          <div className="edit-actions">
+            <button type="button" className="ghost small" onClick={restart}>
+              {t('generate.again')}
+            </button>
+          </div>
+          <ResumeResult
+            resume={resume}
+            // Whichever reading this resume was decided from: the fresh one if
+            // it was just generated, the stored one if it was reopened.
+            insight={reading.insight ?? past}
+            onAddToRoadmap={onAddToRoadmap}
+          />
+        </>
+      ) : (
+        generation.phase !== 'working' && (
+          <section className="card glass">
+            <div className="viewer">
+              <div className="viewer-empty">
+                {t('generate.pdfHere')}
+              </div>
+            </div>
+          </section>
+        )
+      )}
+    </div>
+  );
+}
