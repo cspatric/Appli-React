@@ -44,5 +44,10 @@ COPY --from=build /app/dist /usr/share/nginx/html
 # process, which needs to bind the port.
 EXPOSE 80
 
+# `127.0.0.1`, not `localhost`. Busybox resolves the name to `::1` first and
+# nginx listens on IPv4 only, so the hostname form fails with "connection
+# refused" against a server that is answering perfectly well on the published
+# port -- a container marked unhealthy, and `depends_on: service_healthy`
+# refusing to start anything behind it, over a name lookup.
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget -qO- http://localhost/ >/dev/null || exit 1
+    CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1
