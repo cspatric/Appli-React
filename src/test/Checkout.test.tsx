@@ -43,6 +43,50 @@ async function openCheckout(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Comprar' }));
 }
 
+describe('which plan is being paid for', () => {
+  beforeEach(withApi);
+
+  it('is in the address, so the form can be linked to and reloaded', async () => {
+    const user = userEvent.setup();
+
+    render(<App />);
+    await openCheckout(user);
+
+    expect(window.location.hash).toBe('#/plans/search');
+  });
+
+  it('opens straight from that address', async () => {
+    window.location.hash = '#/plans/search';
+
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: /Busca ativa/ })).toBeInTheDocument();
+  });
+
+  it('and closing it puts the catalogue back in the address', async () => {
+    // Which is what makes the back button work: the form is a place, not a
+    // flag held beside one.
+    const user = userEvent.setup();
+
+    render(<App />);
+    await openCheckout(user);
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(window.location.hash).toBe('#/plans');
+  });
+
+  it('draws the catalogue for a plan that is no longer sold', async () => {
+    // A stale link is not an error worth a screen of its own: the page it was
+    // trying to reach is one click away on the list it falls back to.
+    window.location.hash = '#/plans/a-plan-that-was-retired';
+
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Busca ativa' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Comprar' })).toBeInTheDocument();
+  });
+});
+
 beforeEach(() => {
   window.location.hash = '';
 });

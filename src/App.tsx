@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 
-import { ApiError, api, type Plan, type ProfileOverview, type ResumeSummary } from './api/client';
+import { ApiError, api, type ProfileOverview, type ResumeSummary } from './api/client';
 import { AboutMe } from './components/AboutMe';
 import { Crumbs } from './components/Crumbs';
 import { PageAside, type AsideStep } from './components/PageAside';
@@ -21,7 +21,7 @@ import { Plans } from './components/Plans';
 import { Refer } from './components/Refer';
 import { Onboarding } from './components/Onboarding';
 import { Roadmap } from './components/Roadmap';
-import { ResetPassword, tokenFromHash } from './components/ResetPassword';
+import { ResetPassword, isResetHash, tokenFromHash } from './components/ResetPassword';
 import { SignInGate } from './components/SignInGate';
 import { useCheckout } from './hooks/useCheckout';
 import { useCredits } from './hooks/useCredits';
@@ -94,9 +94,9 @@ function Shell() {
   }, []);
 
   const navigate = useCallback(
-    (section: Section, mode: Mode = 'index', target?: EditableSection) => {
-      window.location.hash = hashFor(section, mode, target);
-      setRoute({ section, mode, target });
+    (section: Section, mode: Mode = 'index', target?: EditableSection, detail?: string) => {
+      window.location.hash = hashFor(section, mode, target, detail);
+      setRoute({ section, mode, target, detail });
     },
     [],
   );
@@ -131,7 +131,6 @@ function Shell() {
   }, [refreshHistory, credits]);
 
   const generation = useGeneration(afterGeneration);
-  const [chosenPlan, setChosenPlan] = useState<Plan | null>(null);
   const checkout = useCheckout(credits.refresh);
   const { open } = generation;
   const signedIn = signedInNow;
@@ -170,7 +169,7 @@ function Shell() {
   const openResume = useCallback(
     (id: number) => {
       void open(id);
-      navigate('gerar');
+      navigate('generate');
     },
     [open, navigate],
   );
@@ -182,7 +181,7 @@ function Shell() {
   // they have no key to. Checked on the raw hash rather than through `route`,
   // because the section table has no entry for it and should not: it is not a
   // destination anybody navigates to, it is where one email lands.
-  if (window.location.hash.startsWith('#/redefinir')) {
+  if (isResetHash(window.location.hash)) {
     return (
       <ResetPassword token={tokenFromHash(window.location.hash)} onDone={session.refresh} />
     );
@@ -219,7 +218,7 @@ function Shell() {
         onDone={() => {
           // The hash has to go first: refreshing while it still says
           // `#/onboarding` would land back here.
-          if (window.location.hash === '#/onboarding') window.location.hash = '#/sobre-mim';
+          if (window.location.hash === '#/onboarding') window.location.hash = '#/profile';
           setJustRegistered(false);
           void session.refresh();
           reloadProfile();
@@ -228,7 +227,7 @@ function Shell() {
     );
   }
 
-  const { section, mode, target } = route;
+  const { section, mode, target, detail } = route;
   const definition = definitionFor(section);
 
   return (
@@ -238,7 +237,7 @@ function Shell() {
       ownerName={profile?.header.name ?? 'Perfil'}
       ownerRole={profile?.header.title ?? ''}
       credits={credits.enabled ? (credits.balance ?? 0) : null}
-      onBuy={() => navigate('planos')}
+      onBuy={() => navigate('plans')}
       signedInAs={session.authenticated ? session.email : null}
       onSignOut={() => void session.signOut()}
       onNavigate={(next) => {
@@ -248,7 +247,7 @@ function Shell() {
         // pressing "generate" is not asking for. Only from the sidebar:
         // `openResume` navigates here too, and it is loading exactly the state
         // this would throw away.
-        if (next === 'gerar') generation.reset();
+        if (next === 'generate') generation.reset();
         navigate(next);
       }}
     >
@@ -267,11 +266,11 @@ function Shell() {
           <p className="notice">{t('common.noLatex')}</p>
         )}
 
-        {section === 'sobre-mim' && profile && (
+        {section === 'profile' && profile && (
           <>
             <AboutMe
               profile={profile}
-              onEdit={(block) => navigate('sobre-mim', 'edit', block)}
+              onEdit={(block) => navigate('profile', 'edit', block)}
             />
 
             {mode === 'edit' && target && target !== 'roadmap' && (
@@ -283,7 +282,7 @@ function Shell() {
                 profile={profile}
                 language="pt"
                 onSaved={reloadProfile}
-                onClose={() => navigate('sobre-mim')}
+                onClose={() => navigate('profile')}
               />
             )}
           </>
@@ -320,7 +319,7 @@ function Shell() {
             )}
           </>
         )}
-        {section === 'conta' && (
+        {section === 'account' && (
           <Account
             name={session.name ?? profile?.header.name ?? null}
             email={session.email}
@@ -329,19 +328,26 @@ function Shell() {
             resumes={history.length}
           />
         )}
-        {section === 'indicar' && <Refer />}
-        {section === 'planos' && (
+        {section === 'refer' && <Refer />}
+        {section === 'plans' && (
           <Plans
             credits={credits}
             flow={checkout}
-            chosen={chosenPlan}
-            onChoose={setChosenPlan}
+            // Which plan is being paid for is read from the URL rather than
+            // held beside it. `#/plans/season` is the checkout for that plan:
+            // the address can be sent and reloaded, and the back button closes
+            // the form, which is what a back button out of a payment screen is
+            // expected to do. A code the catalogue does not carry matches
+            // nothing and the catalogue is drawn, which is the right answer to
+            // a link for a plan that is no longer sold.
+            chosen={credits.plans.find((plan) => plan.code === detail) ?? null}
+            onChoose={(plan) => navigate('plans', 'index', undefined, plan?.code)}
             buyerName={session.name ?? profile?.header.name ?? ''}
             buyerEmail={session.email ?? ''}
           />
         )}
 
-        {section === 'gerar' && (
+        {section === 'generate' && (
           <Generate
             credits={credits}
             generation={generation}
@@ -354,8 +360,8 @@ function Shell() {
             // once the profile has arrived: unknown is not empty, and refusing
             // on unknown would block a full profile on a slow connection.
             profileEmpty={Boolean(profile) && !hasMaterial(profile!)}
-            onFillProfile={() => navigate('sobre-mim')}
-            onBuy={() => navigate('planos')}
+            onFillProfile={() => navigate('profile')}
+            onBuy={() => navigate('plans')}
           />
         )}
     </Layout>

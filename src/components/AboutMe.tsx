@@ -4,7 +4,7 @@
  * This is the material every generated resume is checked against, so the page
  * shows it and nothing else: no inputs to change it by accident. Each block
  * carries its own `Editar`, which opens a popup over this page at its own URL
- * (`#/sobre-mim/edit/experience`), because a person who came here to fix one
+ * (`#/profile/edit/experience`), because a person who came here to fix one
  * period does not want a form for the whole profile.
  */
 import type {

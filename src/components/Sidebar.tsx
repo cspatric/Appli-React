@@ -130,8 +130,8 @@ export function Sidebar({
           <button
             type="button"
             className="owner-card"
-            aria-current={current === 'conta' ? 'page' : undefined}
-            onClick={() => onNavigate('conta')}
+            aria-current={current === 'account' ? 'page' : undefined}
+            onClick={() => onNavigate('account')}
           >
             <Avatar name={ownerName} size={34} className="owner-photo" />
             <span className="owner-body">

@@ -7,9 +7,17 @@
  *
  * A route is a section, a mode and — while something is being edited — which
  * block of it. `index` reads, `edit` writes, and the block named last is the one
- * the API takes: `#/sobre-mim/edit/experience` is the popup over the profile
- * that will send `PUT /api/profile/experience`. So the popup has a URL, which
- * means a link opens it and the back button closes it.
+ * the API takes: `#/profile/edit/experience` is the popup over the profile that
+ * will send `PUT /api/profile/experience`. So the popup has a URL, which means
+ * a link opens it and the back button closes it.
+ *
+ * **The slugs are English and the words are not.** A section's id *is* its URL,
+ * and a URL is not interface copy: it is pasted into tickets, read aloud in
+ * support, and typed by whoever is looking at the code — none of which happen
+ * in the reader's language, and all of which happened in Portuguese until now.
+ * What the reader sees comes from `label` and `title`, which are dictionary
+ * keys, so the trail above a page is still drawn in whichever of the three
+ * languages is on while the address bar says the same thing for everybody.
  */
 import type { ComponentType } from 'react';
 
@@ -17,10 +25,25 @@ import { EDITABLE_SECTIONS, type EditableSection } from './api/client';
 
 import { CoinIcon, DocumentIcon, GiftIcon, PersonIcon, SparkIcon } from './components/icons';
 
-export type Section = 'sobre-mim' | 'roadmap' | 'gerar' | 'indicar' | 'planos' | 'conta';
+export type Section = 'profile' | 'roadmap' | 'generate' | 'refer' | 'plans' | 'account';
 
-/** Old links that still arrive, and where they go now. */
-const RENAMED: Record<string, Section> = { habilidades: 'roadmap' };
+/**
+ * Old links that still arrive, and where they go now.
+ *
+ * Every one of these was a real address somebody could have bookmarked, sent to
+ * a colleague or left in a browser's history, so none of them are allowed to
+ * become a 404 dressed up as the profile page. They are read, never written:
+ * `hashFor` only ever emits the English slug, so following an old link quietly
+ * lands on the new one.
+ */
+const RENAMED: Record<string, Section> = {
+  'sobre-mim': 'profile',
+  habilidades: 'roadmap',
+  gerar: 'generate',
+  indicar: 'refer',
+  planos: 'plans',
+  conta: 'account',
+};
 
 /** `index` is the page you read; `edit` is the form that changes it. */
 export type Mode = 'index' | 'edit';
@@ -30,6 +53,20 @@ export interface Route {
   mode: Mode;
   /** Which block of the section the popup is editing. Only set when editing. */
   target?: EditableSection;
+  /**
+   * The one record the section is showing, when it is showing one.
+   *
+   * Only the plans page uses it so far: `#/plans/season` is the checkout for
+   * that plan rather than the catalogue. It is here and not in local state
+   * because a half-finished purchase is worth a URL — it can be sent, reloaded
+   * and backed out of, and the back button closing a payment form is the
+   * behaviour everybody already expects from one.
+   *
+   * Deliberately an unchecked string. Which codes exist is the server's answer
+   * and it changes without this file; a code nobody sells simply matches no
+   * plan and the catalogue is drawn, which is the right answer to a stale link.
+   */
+  detail?: string;
 }
 
 export interface SectionDefinition {
@@ -58,7 +95,7 @@ export interface SectionDefinition {
 
 export const SECTIONS: SectionDefinition[] = [
   {
-    id: 'sobre-mim',
+    id: 'profile',
     label: 'nav.profile',
     title: 'page.profile.title',
     blurb: 'page.profile.blurb',
@@ -76,7 +113,7 @@ export const SECTIONS: SectionDefinition[] = [
     editBlocks: ['roadmap'],
   },
   {
-    id: 'gerar',
+    id: 'generate',
     label: 'nav.generate',
     title: 'page.generate.title',
     blurb: 'page.generate.blurb',
@@ -86,7 +123,7 @@ export const SECTIONS: SectionDefinition[] = [
     ownsHeading: true,
   },
   {
-    id: 'indicar',
+    id: 'refer',
     label: 'nav.refer',
     title: 'page.refer.title',
     blurb: 'page.refer.blurb',
@@ -95,7 +132,7 @@ export const SECTIONS: SectionDefinition[] = [
     // nothing else on any page points at it.
   },
   {
-    id: 'planos',
+    id: 'plans',
     label: 'nav.plans',
     title: 'page.plans.title',
     blurb: 'page.plans.blurb',
@@ -105,7 +142,7 @@ export const SECTIONS: SectionDefinition[] = [
     hidden: true,
   },
   {
-    id: 'conta',
+    id: 'account',
     label: 'nav.account',
     title: 'page.account.title',
     blurb: 'page.account.blurb',
@@ -118,7 +155,7 @@ export const SECTIONS: SectionDefinition[] = [
 /** The sections the sidebar draws. */
 export const NAVIGABLE = SECTIONS.filter((section) => !section.hidden);
 
-export const DEFAULT_SECTION: Section = 'sobre-mim';
+export const DEFAULT_SECTION: Section = 'profile';
 export const DEFAULT_ROUTE: Route = { section: DEFAULT_SECTION, mode: 'index' };
 
 export function definitionFor(section: Section): SectionDefinition {
@@ -126,7 +163,14 @@ export function definitionFor(section: Section): SectionDefinition {
 }
 
 /** The hash a link should carry. `index` keeps the bare section, as it always did. */
-export function hashFor(section: Section, mode: Mode = 'index', target?: EditableSection): string {
+export function hashFor(
+  section: Section,
+  mode: Mode = 'index',
+  target?: EditableSection,
+  detail?: string,
+): string {
+  if (detail) return `#/${section}/${encodeURIComponent(detail)}`;
+
   return mode === 'edit' && target ? `#/${section}/edit/${target}` : `#/${section}`;
 }
 
@@ -146,7 +190,15 @@ export function routeFromHash(hash: string): Route {
 
   const blocks = found.editBlocks ?? [];
 
-  if (mode !== 'edit' || blocks.length === 0) return { section: found.id, mode: 'index' };
+  if (mode !== 'edit' || blocks.length === 0) {
+    // Anything in the second position that is not `edit` names a record: the
+    // one thing this section is showing instead of its list. See `Route.detail`.
+    const detail = mode && mode !== 'edit' ? decodeURIComponent(mode) : undefined;
+
+    return detail
+      ? { section: found.id, mode: 'index', detail }
+      : { section: found.id, mode: 'index' };
+  }
 
   // A block this section does not own is not its popup. With exactly one block
   // to open, a bare `/edit` means that one; with seven, it means nothing, and a

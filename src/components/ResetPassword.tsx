@@ -6,7 +6,7 @@
  * behind the door would be a door they do not have the key to.
  *
  * **The token comes out of the hash, not the query string.** Routing here is
- * `#/...`, so the link is `/#/redefinir?token=…` and everything after the `#`
+ * `#/...`, so the link is `/#/reset-password?token=…` and everything after the `#`
  * belongs to the fragment. `URLSearchParams` on `location.search` would find
  * nothing; this reads the part of the hash after its `?`. It also means the
  * token never reaches the server as part of a URL, which is one fewer place for
@@ -33,18 +33,35 @@ import { PasswordField } from './PasswordField';
 const MINIMUM = 8;
 
 /** The path this screen answers to. Exported so `App` and the tests agree. */
-export const RESET_HASH = '#/redefinir';
+export const RESET_HASH = '#/reset-password';
 
 /**
- * The token in `#/redefinir?token=…`, or an empty string.
+ * What this path used to be called.
+ *
+ * Still answered, and never sent. A reset link is the one address in this
+ * application with a life of its own: it is written into an email, and that
+ * email sits in an inbox for as long as it takes somebody to read it. Refusing
+ * the old spelling would lock out exactly the people who cannot sign in.
+ */
+const RESET_HASH_LEGACY = '#/redefinir';
+
+/** Whether this hash is a reset link, in either spelling. */
+export function isResetHash(hash: string): boolean {
+  const [path] = hash.split('?');
+
+  return path === RESET_HASH || path === RESET_HASH_LEGACY;
+}
+
+/**
+ * The token in `#/reset-password?token=…`, or an empty string.
  *
  * Exported and separate from the component because "is this a reset link" is a
  * routing question that `App` has to answer before rendering anything.
  */
 export function tokenFromHash(hash: string): string {
-  const [path, query] = hash.split('?');
+  const [, query] = hash.split('?');
 
-  if (path !== RESET_HASH || !query) return '';
+  if (!isResetHash(hash) || !query) return '';
 
   return new URLSearchParams(query).get('token') ?? '';
 }
@@ -89,7 +106,7 @@ export function ResetPassword({ token, onDone }: Props) {
       // The hash goes first. Left in place, a refresh would land back here with
       // a token the server has already spent, which reads as "the link is
       // broken" on the screen of somebody who just used it successfully.
-      window.location.hash = '#/sobre-mim';
+      window.location.hash = '#/profile';
       onDone();
     } catch (error) {
       setFailure(error instanceof ApiError ? error.message : t('reset.failed'));

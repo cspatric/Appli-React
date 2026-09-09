@@ -148,6 +148,27 @@ describe('the navigation', () => {
 
     expect(await onProfilePage('Sobre mim')).toBeInTheDocument();
   });
+
+  it('still answers the Portuguese addresses it used to have', async () => {
+    // Every route was renamed to English, and every old spelling was a real
+    // address somebody could have bookmarked or sent to a colleague. They are
+    // read and never written: following one lands on the new address.
+    withApi();
+    const user = userEvent.setup();
+
+    window.location.hash = '#/sobre-mim';
+    render(<App />);
+    expect(await onProfilePage('Sobre mim')).toBeInTheDocument();
+
+    window.location.hash = '#/planos';
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Planos e créditos' }),
+    ).toBeInTheDocument();
+
+    // And the new spelling is what the application itself writes.
+    await user.click(screen.getByRole('button', { name: 'Sobre mim' }));
+    expect(window.location.hash).toBe('#/profile');
+  });
 });
 
 /** Open a block's popup the way a person does: from that block's own button. */
@@ -361,7 +382,7 @@ describe('the popup over a block', () => {
     render(<App />);
     const dialog = await openBlock(user, 'minhas experiências');
 
-    expect(window.location.hash).toBe('#/sobre-mim/edit/experience');
+    expect(window.location.hash).toBe('#/profile/edit/experience');
     expect(dialog.getByDisplayValue('Back-End Engineer')).toBeInTheDocument();
     // The block that was not asked for stays shut.
     expect(dialog.queryByDisplayValue('Orbit')).not.toBeInTheDocument();
@@ -379,7 +400,7 @@ describe('the popup over a block', () => {
 
   it('opens straight from a link', async () => {
     withApi();
-    window.location.hash = '#/sobre-mim/edit/skills';
+    window.location.hash = '#/profile/edit/skills';
 
     render(<App />);
 
@@ -388,13 +409,13 @@ describe('the popup over a block', () => {
 
   it('stays shut for a link that names no block, or one the API does not take', async () => {
     withApi();
-    window.location.hash = '#/sobre-mim/edit';
+    window.location.hash = '#/profile/edit';
 
     render(<App />);
     await screen.findByText('Back-End Engineer');
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(window.location.hash).toBe('#/sobre-mim/edit');
+    expect(window.location.hash).toBe('#/profile/edit');
   });
 
   it('closes on the × and puts the profile back in the URL', async () => {
@@ -406,7 +427,7 @@ describe('the popup over a block', () => {
     await user.click(dialog.getByRole('button', { name: 'Fechar' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(window.location.hash).toBe('#/sobre-mim');
+    expect(window.location.hash).toBe('#/profile');
   });
 
   it('closes on Escape', async () => {
@@ -451,7 +472,7 @@ describe('the popup over a block', () => {
     await user.click(dialog.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(window.location.hash).toBe('#/sobre-mim');
+    expect(window.location.hash).toBe('#/profile');
   });
 });
 
@@ -1141,6 +1162,13 @@ describe('gerar currículo', () => {
     await user.type(box, ' e mais uma linha');
 
     expect(box).toHaveValue('x'.repeat(60));
+
+    // The language settles with it, and for the same reason: the reading is
+    // written in the résumé's language, so changing it buys another reading of
+    // the same advert. The extra instruction settles too — it does not have to,
+    // it is only read when generating, but the step locks as one.
+    expect(screen.getByLabelText('Idioma do currículo')).toBeDisabled();
+    expect(screen.getByLabelText(/Pedido adicional/)).toHaveAttribute('readonly');
   });
 
   it('sends the layout and the reading it was decided from', async () => {
@@ -1636,7 +1664,7 @@ describe('planos e créditos', () => {
     await goToPlans(user);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Planos e créditos' })).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/planos');
+    expect(window.location.hash).toBe('#/plans');
   });
 
   it('shows what each plan costs, per plan and per resume', async () => {
@@ -1751,7 +1779,7 @@ describe('minha conta', () => {
     render(<App />);
     await goToAccount(user);
 
-    expect(window.location.hash).toBe('#/conta');
+    expect(window.location.hash).toBe('#/account');
     expect(screen.getByRole('heading', { level: 1, name: 'Minha conta' })).toBeInTheDocument();
   });
 
@@ -1919,7 +1947,7 @@ describe('the emailed reset link', () => {
     const reset = vi.spyOn(api, 'resetPassword').mockResolvedValue(
       session({ enabled: true, authenticated: true }),
     );
-    window.location.hash = '#/redefinir?token=abcdefghijklmnopqrstuvwxyz';
+    window.location.hash = '#/reset-password?token=abcdefghijklmnopqrstuvwxyz';
     const user = userEvent.setup();
 
     render(<App />);
@@ -1934,14 +1962,14 @@ describe('the emailed reset link', () => {
     // Not left on the reset hash: a refresh would come back here with a token
     // the server has already spent, which reads as a broken link to somebody
     // who just used it successfully.
-    await waitFor(() => expect(window.location.hash).toBe('#/sobre-mim'));
+    await waitFor(() => expect(window.location.hash).toBe('#/profile'));
   });
 
   it('shows this screen before the sign-in gate, not behind it', async () => {
     // Whoever followed the link cannot sign in — that is why they asked for it.
     withApi();
     vi.spyOn(api, 'session').mockResolvedValue(session({ enabled: true, authenticated: false }));
-    window.location.hash = '#/redefinir?token=abcdefghijklmnopqrstuvwxyz';
+    window.location.hash = '#/reset-password?token=abcdefghijklmnopqrstuvwxyz';
 
     render(<App />);
 
@@ -1949,10 +1977,24 @@ describe('the emailed reset link', () => {
     expect(screen.queryByRole('button', { name: 'Criar conta' })).not.toBeInTheDocument();
   });
 
+  it('still answers the address the old emails carry', async () => {
+    // The route was renamed to English along with every other one. This one is
+    // the exception that has to keep both spellings: it is written into an
+    // email, and that email sits in an inbox until somebody reads it. Refusing
+    // it would lock out exactly the people who cannot sign in.
+    withApi();
+    vi.spyOn(api, 'session').mockResolvedValue(session({ enabled: true, authenticated: false }));
+    window.location.hash = '#/redefinir?token=abcdefghijklmnopqrstuvwxyz';
+
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Escolha uma senha nova' })).toBeInTheDocument();
+  });
+
   it('says so when the link has no token in it', async () => {
     withApi();
     vi.spyOn(api, 'session').mockResolvedValue(session({ enabled: true, authenticated: false }));
-    window.location.hash = '#/redefinir';
+    window.location.hash = '#/reset-password';
 
     render(<App />);
 
