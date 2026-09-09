@@ -1,0 +1,14 @@
+# What must not reach the build context. `node_modules` is the one that matters:
+# it is hundreds of megabytes, it is rebuilt inside the image by `npm ci`, and a
+# host copy built on another platform would break the install it replaces.
+node_modules
+dist
+.git
+.gitignore
+Dockerfile
+.dockerignore
+*.log
+.env
+.env.*
+coverage
+.vite
