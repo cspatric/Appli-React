@@ -25,7 +25,7 @@ export interface Generation {
   resume: ResumeDetail | null;
   error: string | null;
   generate: (payload: GenerationRequest) => Promise<void>;
-  open: (id: number, language?: string) => Promise<void>;
+  open: (id: string, language?: string) => Promise<void>;
   reset: () => void;
 }
 
@@ -45,7 +45,7 @@ export function useGeneration(onFinished?: () => void): Generation {
 
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  const follow = useCallback(async (id: number) => {
+  const follow = useCallback(async (id: string) => {
     for (let attempt = 0; attempt < MAX_POLLS; attempt += 1) {
       await wait(POLL_INTERVAL_MS);
       if (!alive.current) return null;
@@ -99,7 +99,7 @@ export function useGeneration(onFinished?: () => void): Generation {
   );
 
   const open = useCallback(
-    async (id: number, language?: string) => {
+    async (id: string, language?: string) => {
       try {
         const detail = await api.resume(id, language);
 

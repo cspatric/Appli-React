@@ -18,7 +18,7 @@ describe('useGeneration', () => {
   });
 
   it('settles immediately when the server generated synchronously', async () => {
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
     const state = vi.spyOn(api, 'state');
 
@@ -30,11 +30,11 @@ describe('useGeneration', () => {
   });
 
   it('polls while the work is running and stops when it is ready', async () => {
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'running', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'running', error: null });
     const state = vi
       .spyOn(api, 'state')
-      .mockResolvedValueOnce({ id: 1, status: 'running', title: 'T', error: null, latex: null, content: null })
-      .mockResolvedValue({ id: 1, status: 'ready', title: 'T', error: null, latex: '%', content: null });
+      .mockResolvedValueOnce({ id: '1', status: 'running', title: 'T', error: null, latex: null, content: null })
+      .mockResolvedValue({ id: '1', status: 'ready', title: 'T', error: null, latex: '%', content: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
 
     const { result } = renderHook(() => useGeneration());
@@ -52,9 +52,9 @@ describe('useGeneration', () => {
   });
 
   it('reports a failed generation with the reason the server gave', async () => {
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'running', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'running', error: null });
     vi.spyOn(api, 'state').mockResolvedValue({
-      id: 1, status: 'failed', title: 'T', error: 'No model answered.', latex: null, content: null,
+      id: '1', status: 'failed', title: 'T', error: 'No model answered.', latex: null, content: null,
     });
 
     const { result } = renderHook(() => useGeneration());
@@ -72,9 +72,9 @@ describe('useGeneration', () => {
   it('stops polling once the component is gone', async () => {
     // Otherwise a page navigated away from keeps hitting the endpoint every
     // couple of seconds, forever.
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'running', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'running', error: null });
     const state = vi.spyOn(api, 'state').mockResolvedValue({
-      id: 1, status: 'running', title: 'T', error: null, latex: null, content: null,
+      id: '1', status: 'running', title: 'T', error: null, latex: null, content: null,
     });
 
     const { result, unmount } = renderHook(() => useGeneration());
@@ -94,7 +94,7 @@ describe('useGeneration', () => {
   });
 
   it('says plainly when nothing is out of the profile', async () => {
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
 
     const { result } = renderHook(() => useGeneration());
@@ -108,7 +108,7 @@ describe('useGeneration', () => {
     flagged.content.findings = [
       { field: 'skills[0].technologies', value: 'Kubernetes', reason: 'not in the profile.' },
     ];
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(flagged);
 
     const { result } = renderHook(() => useGeneration());
@@ -123,7 +123,7 @@ describe('useGeneration', () => {
     );
 
     const { result } = renderHook(() => useGeneration());
-    await act(() => result.current.open(3));
+    await act(() => result.current.open('3'));
 
     expect(result.current.phase).toBe('error');
     expect(result.current.error).toContain('interrupted');
@@ -131,7 +131,7 @@ describe('useGeneration', () => {
 
   it('tells the page to refresh its history when one finishes', async () => {
     const onFinished = vi.fn();
-    vi.spyOn(api, 'generate').mockResolvedValue({ id: 1, status: 'ready', error: null });
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
 
     const { result } = renderHook(() => useGeneration(onFinished));

@@ -27,7 +27,7 @@ import { SearchIcon } from './icons';
 
 interface Props {
   resumes: ResumeSummary[];
-  onOpen: (id: number) => void;
+  onOpen: (id: string) => void;
 }
 
 type Tab = 'all' | 'ready' | 'findings';
@@ -117,7 +117,11 @@ export function JobPostings({ resumes, onOpen }: Props) {
       ]}
       widths="minmax(90px, 1fr) auto auto"
       rows={rows}
-      onOpen={(id) => onOpen(Number(id))}
+      // Passed through as a string. It was `Number(id)`, which is what sent
+      // somebody to `/generate/NaN` the moment résumé ids stopped being
+      // integers. `RowTable` keys rows by `string | number` because other
+      // tables use numbers; this one's are uuids.
+      onOpen={(id) => onOpen(String(id))}
       empty={t('postings.noneMatch')}
     >
       <div className="rowtable-bar">

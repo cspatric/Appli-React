@@ -79,9 +79,10 @@ export interface paths {
          *         string and an expiry, and the buyer never leaves the page. Poll
          *         `/api/checkout/{purchase_id}` while they pay.
          *
-         *         **Card** answers `redirect` and a `checkout_url` for the provider's hosted
-         *         page. The card number never reaches this server — taking one would put it in
-         *         PCI scope to sell a PDF.
+         *         **Card** is charged here too, from the token Appmax JS produced in the
+         *         browser: the answer is `paid` or `refused` and the buyer never leaves. The
+         *         card number never reaches this server — the page sends the pan and the CVV
+         *         straight to the provider and posts back only a single-use token.
          *
          *         With no merchant credentials configured, both fulfil immediately and say so.
          */
@@ -170,7 +171,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    purchase_id: number;
+                    purchase_id: string;
                 };
                 cookie?: never;
             };
@@ -607,7 +608,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    insight_id: number;
+                    insight_id: string;
                 };
                 cookie?: never;
             };
@@ -1159,7 +1160,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    resume_id: number;
+                    resume_id: string;
                 };
                 cookie?: never;
             };
@@ -1220,7 +1221,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    resume_id: number;
+                    resume_id: string;
                 };
                 cookie?: never;
             };
@@ -1280,7 +1281,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    resume_id: number;
+                    resume_id: string;
                 };
                 cookie?: never;
             };
@@ -2226,8 +2227,14 @@ export interface components {
          */
         CheckoutRequest: {
             /**
+             * Card Token
+             * @description For `card`: the single-use token Appmax JS produced in the browser. A card number is never accepted on this endpoint — the pan and the CVV go from the page straight to the provider and never reach this server.
+             * @default
+             */
+            card_token: string;
+            /**
              * Document
-             * @description CPF. Pix asks for it.
+             * @description CPF. Both methods ask for it.
              * @default
              */
             document: string;
@@ -2238,8 +2245,20 @@ export interface components {
              */
             email: string;
             /**
+             * Installments
+             * @description For `card`. Ask /api/plans and the provider what each one costs first.
+             * @default 1
+             */
+            installments: number;
+            /**
+             * Ip
+             * @description The buyer address Appmax JS reported. The provider scores it, and it is not the same as the address this request arrived from when there is a proxy in between. Falls back to the connecting address.
+             * @default
+             */
+            ip: string;
+            /**
              * Method
-             * @description `pix` is charged here; `card` opens the provider's hosted page.
+             * @description Both are charged here. Neither sends the buyer anywhere else.
              * @default pix
              * @enum {string}
              */
@@ -2267,12 +2286,6 @@ export interface components {
         CheckoutResponse: {
             /** Cents */
             cents: number;
-            /**
-             * Checkout Url
-             * @description Where to send the browser for a card.
-             * @default
-             */
-            checkout_url: string;
             /** Credits */
             credits: number;
             /**
@@ -2290,6 +2303,12 @@ export interface components {
              * @default
              */
             order_id: string;
+            /**
+             * Order Status
+             * @description The provider's own word for the order after a card charge.
+             * @default
+             */
+            order_status: string;
             /**
              * Pix Code
              * @description The copy-and-paste string.
@@ -2309,13 +2328,17 @@ export interface components {
             pix_qrcode: string;
             /** Plan */
             plan: string;
-            /** Purchase Id */
-            purchase_id: number;
+            /**
+             * Purchase Id
+             * @description UUID. Poll /api/checkout/{purchase_id} with it.
+             */
+            purchase_id: string;
             /**
              * Status
+             * @description `pix_pending` waits for the QR code to be paid; `paid` and `refused` are a card settling in the page; `fulfilled` is an instance with no payment provider configured, which grants the credits and charges nothing.
              * @enum {string}
              */
-            status: "pix_pending" | "redirect" | "fulfilled";
+            status: "pix_pending" | "paid" | "refused" | "fulfilled";
         };
         /**
          * CheckoutStatus
@@ -2464,8 +2487,11 @@ export interface components {
              * @default null
              */
             error: string | null;
-            /** Id */
-            id: number;
+            /**
+             * Id
+             * @description UUID. Poll /api/resumes/{id}/state with it.
+             */
+            id: string;
             /**
              * Status
              * @description `running` in background mode, already settled in synchronous mode.
@@ -2480,10 +2506,10 @@ export interface components {
         GenerationRequest: {
             /**
              * Insight Id
-             * @description The reading of this posting the person was shown before deciding, from `POST /api/postings/reading`. Optional, and recorded on the resume when given.
+             * @description UUID of the reading this posting was shown with, from `POST /api/postings/reading`. Optional, and recorded on the resume when given.
              * @default null
              */
-            insight_id: number | null;
+            insight_id: string | null;
             /**
              * Job Posting
              * @description The full text of the job posting, pasted as it is.
@@ -2616,8 +2642,11 @@ export interface components {
              * @default
              */
             created_at: string;
-            /** Id */
-            id: number;
+            /**
+             * Id
+             * @description UUID. Send it back as `insight_id` when generating.
+             */
+            id: string;
             /**
              * Language
              * @description Which language the reading was written in. Every other entry of `readings` is a translation of it, made afterwards by a cheaper model.
@@ -2909,6 +2938,11 @@ export interface components {
                 [key: string]: string;
             };
             /**
+             * Languages
+             * @description What the person speaks, and how well. The name is in the language the profile was asked for; the level is a code and is the same in all three.
+             */
+            languages?: components["schemas"]["SpokenLanguage"][];
+            /**
              * Link Import Available
              * @description Whether `POST /api/postings/import` can work here: a browser is installed and a small model is configured. False means the posting has to be pasted, and the page should ask for the text rather than offer a link field that cannot work.
              * @default false
@@ -2985,9 +3019,7 @@ export interface components {
              * Languages
              * @default null
              */
-            languages: {
-                [key: string]: string[];
-            } | null;
+            languages: components["schemas"]["SpokenLanguage"][] | null;
             /**
              * Projects
              * @default null
@@ -3206,8 +3238,11 @@ export interface components {
              * @default null
              */
             error: string | null;
-            /** Id */
-            id: number;
+            /**
+             * Id
+             * @description UUID. The internal key is never published: a sequential id in a URL invites walking the range and publishes how many exist.
+             */
+            id: string;
             /**
              * Insight Id
              * @description The reading of the posting this was decided from, when there was one.
@@ -3272,8 +3307,11 @@ export interface components {
              * @default null
              */
             error: string | null;
-            /** Id */
-            id: number;
+            /**
+             * Id
+             * @description UUID. The internal key is never published: a sequential id in a URL invites walking the range and publishes how many exist.
+             */
+            id: string;
             /**
              * Latex
              * @description Null while the generation is still running.
@@ -3303,8 +3341,11 @@ export interface components {
              * @description How many claims do not line up with the profile.
              */
             findings: number;
-            /** Id */
-            id: number;
+            /**
+             * Id
+             * @description UUID. The internal key is never published: a sequential id in a URL invites walking the range and publishes how many exist.
+             */
+            id: string;
             /** Language */
             language: string;
             /**
@@ -3502,6 +3543,38 @@ export interface components {
              * @default
              */
             why: string;
+        };
+        /**
+         * SpokenLanguage
+         * @description One language somebody speaks, and how well.
+         *
+         *     The name is text they type, so it is translated like every other written
+         *     field; the level is a code, so it is not. Keeping the two apart is what
+         *     makes "add a language and pick A1 to C2" a form rather than a sentence to
+         *     compose and parse back.
+         *
+         *     `level` is not restricted to `CEFR`. The profiles that exist say things like
+         *     "Nativo", which is not a CEFR level and is a true thing somebody wrote about
+         *     themselves; refusing it to tidy a dropdown would be losing data to a menu.
+         *     The page offers the six and keeps whatever else it finds.
+         */
+        SpokenLanguage: {
+            /**
+             * Level
+             * @default
+             * @example A1
+             * @example A2
+             * @example B1
+             * @example B2
+             * @example C1
+             * @example C2
+             */
+            level: string;
+            /**
+             * Name
+             * @description The language, in the interface language being edited.
+             */
+            name: string;
         };
         /**
          * TemplateList

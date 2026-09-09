@@ -1820,12 +1820,27 @@ button.small { padding: 7px 13px; font-size: 13px; }
   --viz-surface: #131314;
 }
 
+/* One language per row: the name, and the level as a chip beside it. A list
+   rather than a table — two columns of two words is a table pretending. */
+.language-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.language-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 12px; border-radius: var(--radius-sm); background: var(--on-card);
+}
+.language-name { font-weight: 560; }
+
 /* The score and the gaps, side by side. Two halves of one answer: how well this
    résumé lands, and what would make the next one land better. Stacked, the
    second sat below the fold on exactly the screen where somebody is deciding
    what to go and learn. */
+/* Two equal columns while there are two cards, and one full-width column when
+   there is only one. `auto-fit` rather than two fixed tracks: a fixed pair
+   leaves a card sitting in half a row with a hole beside it the moment the
+   other one has nothing to say, and a card half the width of the page for no
+   visible reason reads as something that failed to load. */
 .result-split {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   gap: 16px; align-items: start;
 }
 @media (max-width: 1000px) { .result-split { grid-template-columns: minmax(0, 1fr); } }

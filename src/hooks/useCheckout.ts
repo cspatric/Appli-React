@@ -46,7 +46,7 @@ export function useCheckout(onPaid: () => void): CheckoutFlow {
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const follow = useCallback(
-    async (purchaseId: number) => {
+    async (purchaseId: string) => {
       for (let attempt = 0; attempt < MAX_POLLS; attempt += 1) {
         await wait(POLL_INTERVAL_MS);
         if (!alive.current) return;
@@ -74,11 +74,11 @@ export function useCheckout(onPaid: () => void): CheckoutFlow {
 
         if (!alive.current) return;
 
-        if (answer.status === 'redirect' && answer.checkout_url) {
-          window.location.assign(answer.checkout_url);
-
-          return;
-        }
+        // There used to be a `redirect` branch here, sending the browser to a
+        // hosted checkout page. The server cannot answer that any more: the
+        // provider's statuses are `pix_pending`, `paid`, `refused` and
+        // `fulfilled`, and the money is taken in this page. A branch on a value
+        // that can never arrive is a branch nobody will ever see run.
 
         if (answer.status === 'fulfilled') {
           setCharge(answer);

@@ -55,7 +55,7 @@ interface Props {
   generation: Generation;
   /** The postings already answered, shown under the layouts. */
   history: ResumeSummary[];
-  onOpenResume: (id: number) => void;
+  onOpenResume: (id: string) => void;
   /** Whether this server can make a PDF at all; the example needs one. */
   compilerAvailable: boolean;
   /**
@@ -270,6 +270,16 @@ export function Generate({
       <div className="grid">
         {crumbs}
         {toast}
+        {/* Shown here too, and not only on the vacancy screen. Opening a résumé
+            by address fails on *this* step — a link that has gone stale, an id
+            typed by hand — and the message was being set and never drawn, so a
+            bad address quietly showed the layout picker as though nothing had
+            been asked for. */}
+        {generation.error && (
+          <p className="status danger" role="status">
+            {generation.error}
+          </p>
+        )}
         {/* Two columns at desk width and one on a phone, where the explanation
             comes first: somebody scrolling wants to know what is about to
             happen before they dwell on five sketches. */}

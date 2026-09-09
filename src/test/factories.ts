@@ -37,6 +37,7 @@ export const profile = (overrides: Partial<ProfileOverview> = {}): ProfileOvervi
     email: 'test@example.com',
   },
   skills: { Backend: 'Python (FastAPI), PHP (Laravel)' },
+  languages: [{ name: 'Português', level: 'Nativo' }, { name: 'Inglês', level: 'B2' }],
   experience: [
     {
       id: 1,
@@ -66,7 +67,7 @@ export const profile = (overrides: Partial<ProfileOverview> = {}): ProfileOvervi
 });
 
 export const resume = (overrides: Partial<ResumeDetail> = {}): ResumeDetail => ({
-  id: 1,
+  id: '1',
   status: 'ready',
   title: 'Backend Engineer | Python',
   language: 'en',
@@ -135,7 +136,7 @@ export const templates = (): TemplateList => ({
 });
 
 export const insight = (overrides: Partial<JobInsight> = {}): JobInsight => ({
-  id: 7,
+  id: '7',
   title: 'Backend Engineer',
   company: 'Acme',
   summary: 'Python services, remote.',

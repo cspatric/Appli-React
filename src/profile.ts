@@ -23,6 +23,7 @@ export const SECTION_TITLES: Record<EditableSection, string> = {
   certificates: 'profile.certificates',
   projects: 'profile.projects',
   skills: 'profile.skills',
+  languages: 'profile.languages',
   roadmap: 'profile.roadmap',
 };
 

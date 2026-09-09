@@ -4,7 +4,7 @@
  * This is the material every generated resume is checked against, so the page
  * shows it and nothing else: no inputs to change it by accident. Each block
  * carries its own `Editar`, which opens a popup over this page at its own URL
- * (`#/profile/edit/experience`), because a person who came here to fix one
+ * (`/profile/edit/experience`), because a person who came here to fix one
  * period does not want a form for the whole profile.
  */
 import type {
@@ -177,6 +177,7 @@ export function AboutMe({ profile, onEdit }: Props) {
     certificates: profile.certificates ?? [],
   };
   const families = Object.entries(profile.skills);
+  const spoken = profile.languages ?? [];
 
   // Enough to generate against: something that happened, and something it was
   // done with. Not a score and not a nag -- the badge says which of the two
@@ -295,6 +296,32 @@ export function AboutMe({ profile, onEdit }: Props) {
               </div>
             ))}
           </div>
+        )}
+      </section>
+
+      {/* Languages, with the level beside each one. There was nowhere to put
+          them before: they were stored as prose lines, so the page could show
+          a sentence and no form could offer a level. */}
+      <section className="card glass">
+        <BlockHead
+          target="languages"
+          count={t(spoken.length === 1 ? 'profile.languages.count.one' : 'profile.languages.count', {
+            count: spoken.length,
+          })}
+          onEdit={onEdit}
+        />
+
+        {spoken.length === 0 ? (
+          <p className="empty">{t('profile.languages.empty')}</p>
+        ) : (
+          <ul className="language-list">
+            {spoken.map((row) => (
+              <li key={row.name}>
+                <span className="language-name">{row.name}</span>
+                {row.level && <span className="pill ready">{row.level}</span>}
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </div>

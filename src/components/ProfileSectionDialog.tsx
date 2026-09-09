@@ -18,6 +18,7 @@ import type {
   ProfileProject,
   RoadmapStep,
   SkillFamily,
+  SpokenLanguage,
 } from '../api/client';
 import { useProfileEditor } from '../hooks/useProfileEditor';
 import { useT } from '../i18n';
@@ -26,6 +27,7 @@ import { EntryEditor } from './EntryEditor';
 import { HeaderEditor } from './HeaderEditor';
 import { Modal } from './Modal';
 import { ProjectEditor } from './ProjectEditor';
+import { LanguageEditor } from './LanguageEditor';
 import { RoadmapEditor } from './RoadmapEditor';
 import { SkillEditor } from './SkillEditor';
 
@@ -113,6 +115,19 @@ function RoadmapDialog({ profile, language, onSaved, onClose }: Omit<Props, 'tar
   );
 }
 
+function LanguagesDialog({ profile, language, onSaved, onClose }: Omit<Props, 'target'>) {
+  const t = useT();
+  const editor = useProfileEditor<SpokenLanguage[]>(
+    'languages', profile.languages ?? [], (draft) => ({ languages: draft }), onSaved, language,
+  );
+
+  return (
+    <Modal label={t(SECTION_TITLES.languages)} dirty={editor.dirty} onClose={onClose}>
+      <LanguageEditor editor={editor} />
+    </Modal>
+  );
+}
+
 export function ProfileSectionDialog({ target, onSaved, onClose, ...rest }: Props) {
   // A saved block has nothing left to edit, so the popup goes away and the page
   // behind re-reads what was written. A failed save keeps both.
@@ -126,6 +141,7 @@ export function ProfileSectionDialog({ target, onSaved, onClose, ...rest }: Prop
   if (target === 'header') return <HeaderDialog {...shared} />;
   if (target === 'skills') return <SkillsDialog {...shared} />;
   if (target === 'projects') return <ProjectsDialog {...shared} />;
+  if (target === 'languages') return <LanguagesDialog {...shared} />;
   if (target === 'roadmap') return <RoadmapDialog {...shared} />;
 
   return <EntriesDialog target={target} {...shared} />;

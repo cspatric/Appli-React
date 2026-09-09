@@ -92,6 +92,6 @@ describe('the API client', () => {
 
   it('builds the PDF URL rather than fetching it', () => {
     // The browser downloads it, and the cookie goes with the navigation.
-    expect(api.pdfUrl(7)).toBe('/api/resumes/7.pdf');
+    expect(api.pdfUrl('7')).toBe('/api/resumes/7.pdf');
   });
 });

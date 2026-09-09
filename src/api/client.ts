@@ -59,6 +59,7 @@ export type AccountClosed = Schemas['AccountClosed'];
  */
 export type ProfileSectionUpdate = Partial<Schemas['ProfileSectionUpdate']>;
 export type SkillFamily = Schemas['SkillFamily'];
+export type SpokenLanguage = Schemas['SpokenLanguage'];
 export type SavedSection = Schemas['SavedSection'];
 export type Plan = Schemas['PlanModel'];
 export type PlanList = Schemas['PlanList'];
@@ -80,6 +81,7 @@ export const EDITABLE_SECTIONS = [
   'courses',
   'certificates',
   'projects',
+  'languages',
   'roadmap',
 ] as const;
 
@@ -298,7 +300,7 @@ export const api = {
   checkout: (body: Partial<CheckoutRequest>) =>
     request<CheckoutResponse>('/api/checkout', { method: 'POST', body: JSON.stringify(body) }),
 
-  checkoutStatus: (purchaseId: number) =>
+  checkoutStatus: (purchaseId: string) =>
     request<CheckoutStatus>(`/api/checkout/${purchaseId}`),
 
   buy: (plan: string) =>
@@ -319,16 +321,18 @@ export const api = {
    * language with no translation answers with the original, so this is always
    * safe to ask for.
    */
-  resume: (id: number, language?: string) =>
+  /** `id` is the public identifier — a uuid in a URL, not the row's own
+   *  number. The two were the same value until the ids became addressable. */
+  resume: (id: string, language?: string) =>
     request<ResumeDetail>(
       language ? `/api/resumes/${id}?language=${language}` : `/api/resumes/${id}`,
     ),
-  state: (id: number) => request<ResumeState>(`/api/resumes/${id}/state`),
+  state: (id: string) => request<ResumeState>(`/api/resumes/${id}/state`),
 
   generate: (payload: GenerationRequest) =>
     request<GenerationAccepted>('/api/resumes', { method: 'POST', body: JSON.stringify(payload) }),
 
   /** Not fetched: the browser downloads it, and the cookie goes with the navigation. */
-  pdfUrl: (id: number, language?: string) =>
+  pdfUrl: (id: string, language?: string) =>
     language ? `/api/resumes/${id}.pdf?language=${language}` : `/api/resumes/${id}.pdf`,
 };
