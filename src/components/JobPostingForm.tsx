@@ -80,6 +80,7 @@ export function JobPostingForm({
   // Waiting on the reading, unless this deployment has no model to read with —
   // in which case waiting would mean never.
   const unread = reading.possible && reading.insight === null;
+  const read = reading.insight !== null;
   // `answered` is the one that costs money to get wrong. The others are "not
   // ready yet"; this one is "already done, and pressing again would spend a
   // second credit on the same decision". The server refuses it too — a disabled
@@ -113,10 +114,16 @@ export function JobPostingForm({
           </span>
         )}
       </label>
+      {/* Read-only once the model has read it. The panel beside this describes
+          *this* text; editing it afterwards would leave a reading of one advert
+          next to another one, and every keystroke would buy a fresh reading of
+          something nobody asked to have read again. Going back is how somebody
+          changes it. */}
       <textarea
         id="job-posting"
         rows={14}
         value={posting}
+        readOnly={read}
         onChange={(event) => onPosting(event.target.value)}
         placeholder={t('form.textPlaceholder')}
       />
@@ -150,15 +157,14 @@ export function JobPostingForm({
         </div>
       </div>
 
-      <button type="submit" className="primary" disabled={locked} style={{ marginTop: 16 }}>
-        {t(answered ? 'form.done' : busy ? 'form.working' : 'form.submit')}
-      </button>
-
-      {answered && (
-        <p className="faint" style={{ marginTop: 8 }}>
-          {t('form.alreadyAnswered')}
-        </p>
-      )}
+      {/* Right, like the primary on every other step of this flow: the eye ends
+          a form on that side, and the button that spends a credit should be in
+          the same place each time it is reached. */}
+      <div className="form-go">
+        <button type="submit" className="primary" disabled={locked}>
+          {t(answered ? 'form.done' : busy ? 'form.working' : 'form.submit')}
+        </button>
+      </div>
 
       {short && posting.length > 0 && (
         <p className="faint" style={{ marginTop: 8 }}>

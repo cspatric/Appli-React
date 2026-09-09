@@ -10,8 +10,10 @@
  * **Pasting is still possible, and deliberately not first.** Boards go behind
  * logins, captchas and Cloudflare, and a page that could only accept links
  * would be a page that dead-ends on a vacancy somebody is looking straight at.
- * So the escape hatch is always reachable and never in the way — one line under
- * the field, and the thing the page offers first when a link is refused.
+ * So the escape hatch is always reachable and never in the way: a secondary
+ * button beside the primary one — it was a line of underlined text, which was
+ * quiet to the point of being missable for something this often needed — and
+ * the thing the page offers first when a link is refused.
  *
  * **The button is the whole progress report.** No sentence under it repeating
  * that the page is being opened: the label already says so, the wait is a few
