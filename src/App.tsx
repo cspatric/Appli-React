@@ -14,20 +14,18 @@ import { Crumbs } from './components/Crumbs';
 import { PageAside, type AsideStep } from './components/PageAside';
 import { Account } from './components/Account';
 import { Generate } from './components/Generate';
-import { InstallBanner } from './components/Install';
+import { Layout } from './components/Layout';
+import { Loading } from './components/Loading';
 import { ProfileSectionDialog } from './components/ProfileSectionDialog';
 import { Plans } from './components/Plans';
 import { Refer } from './components/Refer';
 import { Onboarding } from './components/Onboarding';
-import { Sidebar } from './components/Sidebar';
-import { TopBar } from './components/TopBar';
 import { Roadmap } from './components/Roadmap';
 import { ResetPassword, tokenFromHash } from './components/ResetPassword';
 import { SignInGate } from './components/SignInGate';
 import { useCheckout } from './hooks/useCheckout';
 import { useCredits } from './hooks/useCredits';
 import { useGeneration } from './hooks/useGeneration';
-import { useInstall } from './hooks/useInstall';
 import { useSession } from './hooks/useSession';
 import type { EditableSection } from './api/client';
 import { definitionFor, hashFor, routeFromHash, type Mode, type Section } from './sections';
@@ -48,9 +46,6 @@ const ROADMAP_STEPS: AsideStep[] = [
   { title: 'roadmap.step.three', detail: 'roadmap.step.three.detail' },
 ];
 
-//: Where the collapsed state is remembered.
-const NAV_KEY = 'nav-collapsed';
-
 export function App() {
   return (
     <I18nProvider>
@@ -65,30 +60,6 @@ function Shell() {
   const [route, setRoute] = useState(() => routeFromHash(window.location.hash));
   const [profile, setProfile] = useState<ProfileOverview | null>(null);
   const [history, setHistory] = useState<ResumeSummary[]>([]);
-
-  // Whether the navigation is narrowed to icons. Remembered per browser, which
-  // is what it is: a preference about this screen, not a fact about the account.
-  // A read that throws — a private window, site data blocked — is a wide
-  // sidebar, which is the state everything is laid out for anyway.
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return window.localStorage.getItem(NAV_KEY) === 'yes';
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(NAV_KEY, collapsed ? 'yes' : 'no');
-    } catch {
-      // Not remembering it is a smaller problem than not drawing the page.
-    }
-  }, [collapsed]);
-  const install = useInstall();
-
-  // Only means anything narrow, where the sidebar is a drawer over the page.
-  const [menuOpen, setMenuOpen] = useState(false);
 
   //: Set by the sign-in screen when the session it opened was a *new* account.
   //: Deliberately not read from the session: see the comment where it is set.
@@ -107,8 +78,6 @@ function Shell() {
     (section: Section, mode: Mode = 'index', target?: EditableSection) => {
       window.location.hash = hashFor(section, mode, target);
       setRoute({ section, mode, target });
-      // Going somewhere is what a drawer is opened for, so arriving closes it.
-      setMenuOpen(false);
     },
     [],
   );
@@ -187,7 +156,7 @@ function Shell() {
     [open, navigate],
   );
 
-  if (session.loading) return <p className="loading">{t('common.loading')}</p>;
+  if (session.loading) return <Loading />;
 
   // Before the gate, not behind it. Whoever followed this link cannot sign in —
   // that is why they asked for it — so a screen behind the door would be a door
@@ -244,30 +213,26 @@ function Shell() {
   const definition = definitionFor(section);
 
   return (
-    <div className={`shell${collapsed ? ' is-collapsed' : ''}`}>
-      <Sidebar
-        current={section}
-        onNavigate={(next) => navigate(next)}
-        ownerName={profile?.header.name ?? 'Perfil'}
-        ownerRole={profile?.header.title ?? ''}
-        install={install}
-        collapsed={collapsed}
-        onCollapse={() => setCollapsed(!collapsed)}
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-      />
-
-      <div className="main-column">
-        <TopBar
-          title={t(definition.title)}
-          credits={credits.enabled ? (credits.balance ?? 0) : null}
-          onBuy={() => navigate('planos')}
-          signedInAs={session.authenticated ? session.email : null}
-          onSignOut={() => void session.signOut()}
-          onOpenMenu={() => setMenuOpen(true)}
-        />
-
-        <main className="main">
+    <Layout
+      section={section}
+      title={t(definition.title)}
+      ownerName={profile?.header.name ?? 'Perfil'}
+      ownerRole={profile?.header.title ?? ''}
+      credits={credits.enabled ? (credits.balance ?? 0) : null}
+      onBuy={() => navigate('planos')}
+      signedInAs={session.authenticated ? session.email : null}
+      onSignOut={() => void session.signOut()}
+      onNavigate={(next) => {
+        // Pressing "Gerar currículo" starts a generation, so it lands on the
+        // first screen of one. Without this it lands wherever the last one was
+        // left — usually on a finished résumé, which is the one thing somebody
+        // pressing "generate" is not asking for. Only from the sidebar:
+        // `openResume` navigates here too, and it is loading exactly the state
+        // this would throw away.
+        if (next === 'gerar') generation.reset();
+        navigate(next);
+      }}
+    >
           {/* A trail instead of a title and a blurb. The sidebar item is
               already lit; the sentence under the title said what it said.
               Sections that draw their own — "Sobre mim", where the person's
@@ -369,10 +334,6 @@ function Shell() {
             onBuy={() => navigate('planos')}
           />
         )}
-        </main>
-
-        <InstallBanner install={install} />
-      </div>
-    </div>
+    </Layout>
   );
 }

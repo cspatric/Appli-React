@@ -83,7 +83,15 @@ export function PostingLink({
         onChange={(event) => onLink(event.target.value)}
         placeholder="https://empresa.com/vagas/pessoa-desenvolvedora"
       />
+      {/* The escape hatch on the left and the primary on the right, the way a
+          pair of actions reads. It is a button now rather than a line of
+          underlined text: boards go behind logins and captchas often enough
+          that pasting is a real path, not a footnote — see the note at the top
+          of this file. Still secondary, and still not the thing offered first. */}
       <div className="link-actions">
+        <button type="button" className="ghost" onClick={onPasteInstead}>
+          {t('link.orPaste')}
+        </button>
         <button type="submit" className="primary" disabled={busy || empty}>
           {busy ? (
             t('link.opening')
@@ -93,9 +101,6 @@ export function PostingLink({
               {t('link.fetch')}
             </>
           )}
-        </button>
-        <button type="button" className="link" onClick={onPasteInstead}>
-          {t('link.orPaste')}
         </button>
       </div>
 

@@ -65,13 +65,26 @@ export function useTheme(): ThemeChoice {
     if (theme === 'system') root.removeAttribute('data-theme');
     else root.setAttribute('data-theme', theme);
 
+    // `data-boot` and the strip above the page are both set in `index.html`,
+    // before this bundle exists, from the same stored key. Kept in step here
+    // so a toggle changes the browser's own chrome too, rather than leaving a
+    // white bar over a dark page until the next reload.
+    const dark = theme === 'dark' || (theme === 'system' && systemDark);
+
+    if (dark) root.setAttribute('data-boot', 'dark');
+    else root.removeAttribute('data-boot');
+
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', dark ? '#0a0a0b' : '#ffffff');
+
     try {
       if (theme === 'system') window.localStorage.removeItem(KEY);
       else window.localStorage.setItem(KEY, theme);
     } catch {
       // A colour nobody could remember is not a reason to break the page.
     }
-  }, [theme]);
+  }, [theme, systemDark]);
 
   const cycle = useCallback(
     () => setTheme((current) => (current === 'light' ? 'dark' : current === 'dark' ? 'system' : 'light')),

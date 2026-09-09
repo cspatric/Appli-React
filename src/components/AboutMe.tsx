@@ -191,8 +191,13 @@ export function AboutMe({ profile, onEdit }: Props) {
   return (
     <div className="grid profile-view">
       {/* The one page whose trail ends somewhere other than the page name:
-          this screen is about a person, and their name is where you are. */}
-      <Crumbs path={[t('page.profile.title'), name || t('profile.noName')]} label={t('profile.crumb')} />
+          this screen is about a person, and their name is where you are. Until
+          there is one it ends at the section instead — a trail whose last step
+          is "ainda sem nome" is a trail pointing at nothing. */}
+      <Crumbs
+        path={name ? [t('page.profile.title'), name] : [t('page.profile.title')]}
+        label={t('profile.crumb')}
+      />
 
       <section className="card glass hero">
         {/* The violet band, with the action that belongs to this block in it.
@@ -215,11 +220,12 @@ export function AboutMe({ profile, onEdit }: Props) {
           <Avatar name={name} className="hero-photo" size={88} />
 
           <div className="hero-body">
-            {/* Empty reads as empty. With the name styled like a name, a profile
-                nobody has filled in yet announced "Sem nome" as though that were
-                somebody's name; as a placeholder it says the field is waiting. */}
             {/* The page's `h1`: this page is about a person, and their name is
-                its title. The section name lives in the breadcrumb above. */}
+                its title. The section name lives in the breadcrumb above.
+
+                With no name yet it is still written, and hidden — a page with
+                no heading is a page a screen reader cannot place. What that
+                looks like is in `.hero-name-empty`. */}
             <h1 className={`hero-name${name ? '' : ' hero-name-empty'}`}>
               {name || t('profile.noName')}
             </h1>

@@ -66,6 +66,10 @@
      because a literal white here was invisible in the dark theme -- near-white
      ink on a hardcoded near-white pane. */
   --pane-popup: rgba(255, 255, 255, .94);
+  /* A dropdown is opaque. The popup token is 94% because a modal sits over a
+     scrim that does the rest of the work; a menu sits straight over the page,
+     and six per cent of the heading behind it is legible enough to read. */
+  --pane-menu: #ffffff;
 
   --ink: #1a1a2e;
   --ink-soft: #55556e;
@@ -95,6 +99,10 @@
      stops looking like a sibling of the cards it sits in. Segmented controls and
      badges stay fully round on purpose -- those are pills. */
   --radius-button: 12px;
+  /* Every control in the top bar's right corner is this tall, and the square
+     ones are this wide. Three things that sit in a row an inch apart have to
+     agree on a height or the row reads as three sizes of button. */
+  --topbar-control: 34px;
 
   --sidebar: 240px;
   color-scheme: light;
@@ -162,6 +170,7 @@
   /* Opaque, and near-black rather than tinted: at these alphas a popup would
      otherwise be a window onto the page behind it. */
   --dark-pane-popup: #161618;
+  --dark-pane-menu: #1c1c24;
 
   --dark-ink: #ededee;
   --dark-ink-soft: #9d9da3;
@@ -211,6 +220,8 @@
     --surface-sunken: var(--dark-surface-sunken);
     --line: var(--dark-line);
     --pane-popup: var(--dark-pane-popup);
+  --pane-menu: var(--dark-pane-menu);
+    --pane-menu: var(--dark-pane-menu);
     --ink: var(--dark-ink);
     --ink-soft: var(--dark-ink-soft);
     --ink-faint: var(--dark-ink-faint);
@@ -266,7 +277,18 @@
 
 * { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+
+  /* The gutter the scrollbar sits in is always reserved, whether or not there
+     is anything to scroll. Without this the page is 15px narrower on a section
+     long enough to scroll than on one that is not, so the sidebar, the top bar
+     and everything in them slide sideways every time you navigate between a
+     long page and a short one — and again every time a popup locks the body,
+     which takes the scrollbar away for as long as it is open. Nothing on this
+     page is supposed to move when you press a button. */
+  scrollbar-gutter: stable;
+}
 
 body {
   margin: 0;
@@ -319,7 +341,17 @@ code {
 
 /* --- Shell --- */
 
-.shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
+/* The track is animated, which is the whole of the collapse animation: the
+   sidebar and the page are both grid items, so widening one narrows the other
+   in the same frame and nothing has to be kept in step by hand. Same curve and
+   nearly the same duration as the drawer at the foot of this file, so the two
+   ways this navigation opens feel like one gesture. */
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  min-height: 100vh; min-height: 100dvh;
+  transition: grid-template-columns .26s cubic-bezier(.2, .8, .3, 1);
+}
 
 .sidebar {
   background: var(--glass-soft);
@@ -334,6 +366,11 @@ code {
   top: 0;
   height: 100vh;
   height: 100dvh;
+  /* Clipped horizontally for the quarter-second the column is moving: without
+     it, labels coming back wrap onto two lines inside a 74px column and then
+     snap straight, which looks like a bug rather than an animation. */
+  overflow-x: hidden;
+  transition: padding .26s cubic-bezier(.2, .8, .3, 1);
 }
 
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
@@ -351,7 +388,7 @@ code {
   border: 1px solid transparent; border-radius: var(--radius-sm);
   background: transparent; color: var(--ink-soft);
   font: inherit; font-weight: 550; text-align: left; cursor: pointer;
-  transition: background .16s ease, color .16s ease;
+  transition: background .16s ease, color .16s ease, padding .26s cubic-bezier(.2, .8, .3, 1);
 }
 .nav button:hover { background: var(--surface-sunken); color: var(--ink); }
 .nav button[aria-current='page'] {
@@ -374,6 +411,7 @@ code {
 .owner-card:hover { background: var(--accent-wash); border-color: transparent; }
 .owner-card[aria-current='page'] { background: var(--accent-wash); border-color: transparent; }
 .owner-body { display: grid; min-width: 0; }
+.owner-card { transition: background .16s ease, border-color .16s ease, padding .26s cubic-bezier(.2, .8, .3, 1); }
 .owner-body .faint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The photograph in the account card. `object-fit: cover` because people upload
    rectangles, and a squashed face is worse than a cropped one. */
@@ -386,6 +424,7 @@ code {
   background: transparent; color: var(--ink-faint);
   font: inherit; font-size: 13px; font-weight: 550; text-align: left;
 }
+.collapse-toggle { transition: background .16s ease, color .16s ease, padding .26s cubic-bezier(.2, .8, .3, 1); }
 .collapse-toggle:hover { background: var(--surface-sunken); color: var(--ink); }
 .collapse-toggle svg { flex: none; transition: transform .18s ease; }
 
@@ -408,9 +447,21 @@ code {
 .shell.is-collapsed .brand { justify-content: center; padding: 0; }
 .shell.is-collapsed .collapse-toggle svg { transform: rotate(180deg); }
 
+@media (prefers-reduced-motion: reduce) {
+  .shell, .sidebar, .nav button, .collapse-toggle, .owner-card,
+  .nav-label, .brand-name, .owner-body, .collapse-toggle svg { transition: none; }
+}
+
 /* The install offer is an offer, not navigation. At 74px it was a button
    spilling out of its own column; it comes back when the column does. */
 .shell.is-collapsed .install-offer { display: none; }
+
+/* Faded back in behind the column, never out: going the other way the label is
+   hidden the instant the class lands, and it is not missed, because a column
+   closing over it is already the animation. Coming back it would otherwise
+   appear fully formed in a 74px gap and wait there for the column to catch up,
+   so it is held transparent for a moment and brought up as the room arrives. */
+.nav-label, .brand-name, .owner-body { transition: opacity .18s ease .08s; }
 
 .shell.is-collapsed .nav-label,
 .shell.is-collapsed .brand-name,
@@ -419,6 +470,7 @@ code {
   position: absolute; width: 1px; height: 1px;
   margin: -1px; padding: 0; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
+  opacity: 0; transition: none;
 }
 
 .avatar {
@@ -430,7 +482,22 @@ code {
 
 /* --- Main --- */
 
-.main { padding: 26px 30px 44px; min-width: 0; }
+/* Faded in, and the fade is the point: the section is keyed in `Layout.tsx`, so
+   moving between them replaces this element and the animation plays again.
+   200ms — long enough that the page arrives rather than snapping, short enough
+   that nobody waiting on a click has to watch it.
+
+   Opacity and nothing else. A few pixels of `translateY` reads better and is
+   not worth what it costs: an element with a transform is the containing block
+   for everything `position: fixed` inside it, and the popups are inside it. A
+   section deep-linked straight into its editor would open the popup during the
+   fade and pin it to this box instead of to the window — a flinch in exactly
+   the place this animation exists to remove one. */
+.main { flex: 1; padding: 26px 30px 44px; min-width: 0; animation: page-in .2s ease; }
+
+@keyframes page-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { .main { animation: none; } }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 20px; }
 .page-head p { margin-top: 5px; max-width: 66ch; }
 
@@ -520,7 +587,25 @@ code {
 /* The name nobody has typed yet. Dimmed and unemphasised, the way an input's
    placeholder is: the text is there to say what belongs here, not to be read
    as the answer. */
-.hero .hero-name-empty { color: var(--ink-faint); font-weight: 400; font-style: italic; }
+/* A profile with no name yet shows nothing at all where the name goes.
+ *
+ * It used to print "ainda sem nome" in faint italics, which was already the
+ * second attempt: before that it printed "Sem nome" in the name's own weight,
+ * and read as though somebody were called that. Faint and italic fixed the
+ * reading and left the other half of the problem — a line of grey apology at
+ * the top of a page whose whole job is to look like your profile, on the one
+ * visit where the page is emptiest anyway. The role, the badge and the links
+ * below say plenty; the blank says the field is waiting more quietly than any
+ * sentence about it could.
+ *
+ * Hidden rather than dropped. This element is the page's `h1`, so removing it
+ * would leave the screen with no heading at all — the visually-hidden pattern
+ * keeps the title for a screen reader and takes it out of the layout entirely,
+ * with no empty line box where the name will go. */
+.hero .hero-name-empty {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
 .hero .role { color: var(--ink-soft); margin-top: 3px; font-size: 14px; }
 
 /* The account page's identity row: an avatar and who you are. A plain card
@@ -1095,38 +1180,16 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
 }
 .chip.accent { background: var(--accent-wash); border-color: transparent; color: var(--accent-strong); }
 
-/* --- The two figures on the plans page ---
- *
- * Cards on the page, not boxes inside one. They are the first thing read there
- * — "how many do I have" and "what does one cost" — and a figure nested in a
- * pane is a figure inside something else.
- *
- * The icon tile is what makes them read as cards rather than as numbers: the
- * eye lands on the mark, then the figure, then the label, which is the order
- * the three are useful in.
- */
-/* Flex with a basis rather than `1fr` columns: two of these stretched across a
-   wide page are two banners, and the figure inside one is lost in it. They stay
-   card-sized and wrap when the page is narrow. */
-.figure-row { display: flex; flex-wrap: wrap; gap: 12px; }
-.figure {
-  flex: 0 1 200px;
-  display: grid; gap: 4px; justify-items: start;
-  padding: 15px 17px;
-  background: var(--glass-strong);
-  border: 1px solid var(--pane-edge);
-  border-radius: var(--radius);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, .05);
-}
+/* The icon tile at the head of a plan card. It is all that is left of a pair of
+   figures that used to open the plans page — the balance and the price per
+   resume — which said in two large cards what the top bar already says in the
+   corner of every screen. */
 .figure-mark {
   display: grid; place-items: center;
   width: 38px; height: 38px; margin-bottom: 6px;
   border-radius: 12px;
   background: var(--accent-wash); color: var(--accent);
 }
-.figure b { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
-.figure span:not(.figure-mark) { color: var(--ink-faint); font-size: 12.5px; }
-.figure-note { margin: -4px 2px 0; font-size: 12.5px; }
 
 .stat-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .stat {
@@ -1676,7 +1739,38 @@ button.small { padding: 7px 13px; font-size: 13px; }
   .onboarding-skip { margin-bottom: 8px; }
 }
 
-.loading { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; color: var(--ink-faint); }
+/* --- The wait ---
+ *
+ * A ring in the middle of the screen. It is drawn twice in this application, in
+ * two places that cannot share code: here, and inline in `index.html` for the
+ * moment before this stylesheet has arrived. The two must agree — same size,
+ * same stroke, same position — because the whole point is that the second one
+ * replaces the first without anything appearing to move. Change one, change
+ * both. */
+.loading {
+  display: grid; place-items: center;
+  min-height: 100vh; min-height: 100dvh;
+  color: var(--ink-faint);
+}
+/* A wait inside a page that is already on screen takes the room it needs and
+   not the whole viewport. */
+.loading.inline { min-height: 240px; }
+
+.spinner {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 2px solid var(--pane-edge-soft);
+  border-top-color: var(--accent);
+  animation: spin .7s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Slowed, not stopped. Every other animation here can be switched off because
+     it is decoration; this one is the only thing on screen saying the page is
+     still working, and a frozen ring says the opposite. */
+  .spinner { animation-duration: 2.4s; }
+}
 
 .notice {
   background: var(--warn-wash); color: #8a5a06;
@@ -1841,8 +1935,8 @@ button.small { padding: 7px 13px; font-size: 13px; }
 /* --- Plans --- */
 
 .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 16px; }
-/* Lifted off the page like the two figures above it, so the whole screen reads
-   as one set of cards rather than as panes with cards among them. */
+/* Lifted off the page, so the whole screen reads as one set of cards rather
+   than as panes with cards among them. */
 .plan {
   display: flex; flex-direction: column; gap: 6px; position: relative;
   background: var(--glass-strong);
@@ -1905,34 +1999,187 @@ button.link {
 
 /* --- Top bar --- */
 
+/* --- The bar above the page ---
+ *
+ * Suspended, and bare while it is. At the top of a page the bar is sitting on
+ * the content it belongs to, and a filled strip with a rule under it there is
+ * just a line drawn across a page that did not ask for one — it cuts the title
+ * off from the thing the title names.
+ *
+ * The background is what it is for: once the page has scrolled, the bar is over
+ * content rather than above it, and words sliding under other words need
+ * something between them. So it arrives then and not before, on the same 200ms
+ * as everything else that appears on this page.
+ *
+ * The blur arrives with it. `backdrop-filter` on a transparent bar is a
+ * compositing layer blurring nothing, on every screen, permanently. */
 .topbar {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  padding: 10px 30px; position: sticky; top: 0; z-index: 5;
+  transition: background .2s ease, border-color .2s ease;
+}
+.topbar.is-stuck {
   background: var(--glass-soft);
   -webkit-backdrop-filter: var(--blur-heavy); backdrop-filter: var(--blur-heavy);
-  border-bottom: 1px solid var(--pane-edge-soft);
-  padding: 10px 30px; position: sticky; top: 0; z-index: 5;
+  border-bottom-color: var(--pane-edge-soft);
 }
+
+@media (prefers-reduced-motion: reduce) { .topbar { transition: none; } }
 .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .topbar-title { font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-right { display: flex; align-items: center; gap: 10px; flex: none; }
+
+/* --- The passing message ---
+ *
+ * Top right, under the bar, gone in five seconds. `position: fixed` so it does
+ * not push the page down when it arrives and does not leave a hole when it
+ * goes — a message that reflows the page is a message that moves the button
+ * somebody was reaching for.
+ *
+ * The layer is `pointer-events: none` and the card inside turns them back on:
+ * a fixed strip across the top corner would otherwise swallow clicks on the
+ * page beneath it for the whole five seconds.
+ */
+.toast-layer {
+  position: fixed; top: 72px; right: 18px; z-index: 55;
+  display: grid; justify-items: end; gap: 8px;
+  pointer-events: none;
+  max-width: min(380px, calc(100vw - 36px));
+}
+.toast {
+  pointer-events: auto;
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 12px 12px 14px;
+  background: var(--pane-menu);
+  border: 1px solid var(--pane-edge);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, .18);
+  font-size: 13.5px; color: var(--ink);
+  animation: toast-in .18s ease;
+}
+.toast .link { color: var(--accent); }
+.toast-close { width: 24px; height: 24px; flex: none; font-size: 16px; line-height: 1; color: var(--ink-faint); }
+
+@keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+
+@media (max-width: 560px) {
+  /* Across the top instead of a card in the corner: at 380px a corner card is
+     most of the width anyway, and centred it does not sit under the thumb. */
+  .toast-layer { left: 12px; right: 12px; top: 64px; justify-items: stretch; max-width: none; }
+}
+
+/* --- The preferences menu ---
+ *
+ * One control at rest, four things inside it. The panel is positioned against
+ * the trigger and clamped to the viewport: this is the far corner of the screen,
+ * and a panel that opens leftwards from there is a panel half off the page.
+ */
+.usermenu { position: relative; display: inline-flex; }
+/* Square, and the same height as the credit chip it sits beside. `.icon` is
+   sized for a control inside a card; this one is in a row with two larger
+   things and has to match them, not them it. */
+.usermenu-trigger {
+  width: var(--topbar-control); height: var(--topbar-control); border-radius: 10px;
+}
+.usermenu-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 50;
+  min-width: 232px; max-width: min(280px, calc(100vw - 24px));
+  padding: 6px;
+  /* Opaque, and no `backdrop-filter`: blurring what cannot be seen through is
+     a compositing layer for nothing. */
+  background: var(--pane-menu);
+  border: 1px solid var(--pane-edge);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 34px rgba(15, 23, 42, .16);
+  display: grid; gap: 2px;
+  animation: menu-in .14s ease;
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .usermenu-panel { animation: none; } }
+
+.usermenu-heading {
+  margin: 6px 10px 2px; font-size: 11px; font-weight: 650;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint);
+}
+.usermenu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 8px 10px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--ink-soft);
+  font: inherit; font-size: 13.5px; font-weight: 550; text-align: left;
+}
+.usermenu-item span { flex: 1; min-width: 0; }
+.usermenu-item:hover { background: var(--surface-sunken); color: var(--ink); }
+.usermenu-item[aria-checked='true'] { color: var(--accent-strong); font-weight: 620; }
+.usermenu-item[aria-checked='true'] svg:last-child { color: var(--accent); }
+/* Red on hover only: a destructive row painted red at rest reads as an error
+   sitting in the menu. */
+.usermenu-item.is-out:hover { background: var(--danger-wash, rgba(220, 38, 38, .09)); color: #b91c1c; }
+.usermenu-rule { border: 0; border-top: 1px solid var(--pane-edge-soft); margin: 6px 4px; }
 /* The drawer's handle and its ×: neither exists where there is no drawer. */
 .menu-button, .drawer-close { display: none; }
 .topbar-credits {
   display: flex; align-items: center; gap: 8px;
   background: var(--accent-wash); color: var(--accent-strong);
-  border: 1px solid transparent; border-radius: 999px;
-  padding: 7px 14px; font-weight: 650; font-size: 13px;
+  /* Not a pill. A fully rounded chip reads as a badge — a status something else
+     put there — and this is a button that spends money. */
+  border: 1px solid transparent; border-radius: 10px;
+  height: var(--topbar-control); padding: 0 14px; font-weight: 650; font-size: 13px;
 }
-.topbar-credits.empty { background: var(--danger-wash); color: #a5122e; border-color: rgba(244, 63, 94, .22); }
+/* An empty balance is not an error. It used to be painted in the danger red,
+   which is the colour this application uses for something that went wrong, and
+   nothing has: the person has spent what they bought, which is what buying it
+   was for. Red there is an accusation on every screen until they pay. So it
+   drops to the same plain surface as every other neutral control in the bar,
+   and the offer to buy more — the one useful thing about the state — is the
+   button already sitting next to it. */
+.topbar-credits.empty { background: var(--glass); border-color: var(--pane-edge); }
 .topbar-credits b { font-size: 15px; }
 
 /* Buying more and the count read as one control, so they are drawn as one. */
 .credit-group { display: flex; align-items: center; gap: 6px; }
 .buy-more {
-  width: 30px; height: 30px; border-radius: 50%;
+  /* Squared off with the count beside it: the two are one control, and a circle
+     against a rounded rectangle is two. */
+  width: var(--topbar-control); height: var(--topbar-control); border-radius: 10px;
   background: var(--accent-wash); border-color: transparent; color: var(--accent-strong);
 }
-.buy-more:hover { background: rgba(124, 58, 237, .18); }
+
+/* --- The controls in the bar ---
+ *
+ * The bar carries no background of its own any more, so these sit directly on
+ * the tinted ground the content sits on. A control tinted like the ground it
+ * stands on is a control you have to go looking for — which is what `--on-card`
+ * did here: it is the fill for a chip *inside a white card*, and read against
+ * the tint outside one it disappears.
+ *
+ * So they take the card's own fill. White on the tint is the contrast every
+ * pane on this page is already built from, and it makes these read as the same
+ * kind of object as the cards below them rather than as marks on the bar.
+ *
+ * The violet is not gone, it has moved off the fill and onto the glyph: the
+ * plus keeps the accent, the gear stays quiet, and the balance — while there is
+ * one to spend — keeps its tinted chip, because it is the one thing in this
+ * corner that is a number rather than a button. */
+.topbar-right .buy-more,
+.topbar-right .usermenu-trigger,
+.topbar-credits.empty {
+  background: var(--glass);
+  border: 1px solid var(--pane-edge);
+}
+.topbar-right .buy-more { color: var(--accent-strong); }
+.topbar-right .usermenu-trigger { color: var(--ink-soft); }
+.topbar-credits.empty { color: var(--ink); }
+
+.topbar-right .buy-more:hover,
+.topbar-right .usermenu-trigger:hover,
+.topbar-credits.empty:hover {
+  background: var(--surface-sunken); border-color: var(--pane-edge); color: var(--ink);
+}
+.topbar-right .buy-more:hover { color: var(--accent-strong); }
 
 .theme-button { width: 30px; height: 30px; border-radius: 50%; }
 
@@ -1968,6 +2215,10 @@ button.link {
 /* The tint goes here and not on `body`: the sidebar and the top bar are
    translucent, so a tinted body would show through them and change the
    navigation, which is the one thing this ground is not supposed to touch. */
+/* `flex: 1` on the page below, so a short section stretches to the bottom
+   instead of leaving the ground colour to run out halfway down and the install
+   banner to ride up the screen. Every section is exactly one viewport tall at
+   its shortest, and the frame around it never has to resize. */
 .main-column { display: flex; flex-direction: column; min-width: 0; background: var(--ground-content); }
 
 /* --- Installing, offered --- */
@@ -2150,7 +2401,13 @@ button.link {
 
 .link-card { max-width: 620px; }
 .link-hint { margin: 6px 0 16px; }
-.link-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+/* Away from the field: the two buttons sat against the input's bottom edge,
+   reading as part of it. The paste hatch on the left, the primary on the right,
+   which is the order a pair of actions is read in. */
+.link-actions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; margin-top: 18px;
+}
 .link-note { margin-top: 10px; }
 /* Under a failure: the retry, when there is one worth offering, and the paste
    box, which is always the way out. */

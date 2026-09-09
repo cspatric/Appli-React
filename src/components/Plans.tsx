@@ -11,7 +11,7 @@ import type { Credits } from '../hooks/useCredits';
 import { useI18n, type Translate } from '../i18n';
 import { Checkout } from './Checkout';
 import { RowTable } from './RowTable';
-import { CoinIcon, DocumentIcon, RepeatIcon } from './icons';
+import { CoinIcon, RepeatIcon } from './icons';
 
 const REASONS: Record<string, string> = {
   welcome: 'plans.reason.welcome',
@@ -41,8 +41,7 @@ function PlanCard({ plan, onChoose, t, locale }: {
     <section className={`card plan${plan.highlighted ? ' plan-featured' : ''}`}>
       {plan.highlighted && <span className="plan-flag">{t('plans.mostChosen')}</span>}
 
-      {/* The same mark as the two figures above, so the page reads as one set
-          of cards. A loop for the plan that renews and a coin for the ones
+      {/* A loop for the plan that renews and a coin for the ones
           bought once: the difference between them is the thing people most
           often get wrong about a subscription. */}
       <span className="figure-mark" aria-hidden="true">
@@ -101,29 +100,6 @@ export function Plans({ credits, flow, chosen, onChoose, buyerName, buyerEmail }
 
   return (
     <div className="grid">
-      {credits.enabled && (
-        <>
-          {/* Two cards on the page rather than two boxes inside one. They are
-              the first thing read here — "how many do I have" and "what does
-              one cost" — and a figure inside a pane is a figure inside
-              something else. */}
-          <div className="figure-row">
-            <div className="figure">
-              <span className="figure-mark" aria-hidden="true"><CoinIcon /></span>
-              <b>{credits.balance ?? 0}</b>
-              <span>{t('plans.balance')}</span>
-            </div>
-            <div className="figure">
-              <span className="figure-mark" aria-hidden="true"><DocumentIcon /></span>
-              <b>{credits.perResume}</b>
-              <span>{t('plans.perResume')}</span>
-            </div>
-          </div>
-
-          <p className="faint figure-note">{t('plans.refundNote')}</p>
-        </>
-      )}
-
       {credits.message && <p className="status ready">{credits.message}</p>}
 
       <div className="plan-grid">
@@ -136,7 +112,6 @@ export function Plans({ credits, flow, chosen, onChoose, buyerName, buyerEmail }
         <section className="card">
           <div className="card-head">
             <h2>{t('plans.extract')}</h2>
-            <span className="faint">{t('plans.everything')}</span>
           </div>
 
           {/* The same table as the vacancies. Two screens listing records is

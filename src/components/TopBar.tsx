@@ -22,9 +22,10 @@
  * is still served at `/docs`, `/redoc` and `/openapi.json` for the one who is
  * not.
  */
-import { useI18n, LOCALES } from '../i18n';
-import { useTheme } from '../hooks/useTheme';
-import { AutoThemeIcon, CoinIcon, GlobeIcon, MenuIcon, MoonIcon, PlusIcon, SunIcon } from './icons';
+import { useT } from '../i18n';
+import { useScrolled } from '../hooks/useScrolled';
+import { CoinIcon, MenuIcon, PlusIcon } from './icons';
+import { UserMenu } from './UserMenu';
 
 interface Props {
   title: string;
@@ -33,17 +34,20 @@ interface Props {
   signedInAs: string | null;
   onSignOut: () => void;
   onOpenMenu: () => void;
+  onHelp: () => void;
 }
 
-export function TopBar({ title, credits, onBuy, signedInAs, onSignOut, onOpenMenu }: Props) {
-  const { locale, set, t } = useI18n();
-  const theme = useTheme();
+export function TopBar({
+  title, credits, onBuy, signedInAs, onSignOut, onOpenMenu, onHelp,
+}: Props) {
+  const t = useT();
 
-  const themeIcon =
-    theme.theme === 'light' ? <SunIcon /> : theme.theme === 'dark' ? <MoonIcon /> : <AutoThemeIcon />;
+  // Suspended over the page, and only backed once there is page underneath it
+  // to be suspended over. See `useScrolled`.
+  const scrolled = useScrolled();
 
   return (
-    <header className="topbar">
+    <header className={`topbar${scrolled ? ' is-stuck' : ''}`}>
       <div className="topbar-left">
         <button type="button" className="icon menu-button" aria-label={t('nav.openMenu')} onClick={onOpenMenu}>
           <MenuIcon />
@@ -52,34 +56,6 @@ export function TopBar({ title, credits, onBuy, signedInAs, onSignOut, onOpenMen
       </div>
 
       <div className="topbar-right">
-        {/* Three states, not a switch: `system` follows the machine, which is
-            what somebody whose laptop goes dark at sunset actually wants. The
-            icon says which of the three is on. */}
-        <button
-          type="button"
-          className="icon theme-button"
-          aria-label={t('common.theme.next', { current: t(`common.theme.${theme.theme}`) })}
-          onClick={theme.cycle}
-        >
-          {themeIcon}
-        </button>
-
-        <label className="locale-picker">
-          <GlobeIcon />
-          <span className="sr-only">{t('common.language')}</span>
-          <select
-            value={locale}
-            aria-label={t('common.language')}
-            onChange={(event) => set(event.target.value as typeof locale)}
-          >
-            {LOCALES.map((option) => (
-              <option key={option.code} value={option.code}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
         {credits !== null && (
           <span className="credit-group">
             {/* The plus and the count go to the same page. Two affordances for
@@ -103,17 +79,16 @@ export function TopBar({ title, credits, onBuy, signedInAs, onSignOut, onOpenMen
               <CoinIcon />
               <b>{credits}</b>
               <span className="topbar-credits-word">
-              {credits === 1 ? t('common.credit') : t('common.credits')}
-            </span>
+                {credits === 1 ? t('common.credit') : t('common.credits')}
+              </span>
             </button>
           </span>
         )}
 
-        {signedInAs && (
-          <button type="button" className="ghost small" onClick={onSignOut}>
-            {t('common.signOut')}
-          </button>
-        )}
+        {/* Language, theme, help and the way out, behind one control. Four
+            things in a row is four things competing for the corner of every
+            screen when three of them are touched about twice a year. */}
+        <UserMenu signedInAs={signedInAs} onSignOut={onSignOut} onHelp={onHelp} />
       </div>
     </header>
   );

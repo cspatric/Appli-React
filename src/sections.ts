@@ -81,6 +81,9 @@ export const SECTIONS: SectionDefinition[] = [
     title: 'page.generate.title',
     blurb: 'page.generate.blurb',
     Icon: DocumentIcon,
+    // The generator draws its own trail: on the résumé it just made, that
+    // trail carries the way back to the list.
+    ownsHeading: true,
   },
   {
     id: 'indicar',

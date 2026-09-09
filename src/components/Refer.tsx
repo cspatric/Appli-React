@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, type ReferralSummary } from '../api/client';
 import { useI18n } from '../i18n';
+import { Loading } from './Loading';
 import { PageAside, type AsideStep } from './PageAside';
 
 const COPIED_FOR = 2000;
@@ -61,7 +62,7 @@ export function Refer() {
     if (link && navigator.share) void navigator.share({ url: link, text: t('refer.invitedBy') });
   }, [summary, t]);
 
-  if (!summary) return <p className="loading">{t('common.loading')}</p>;
+  if (!summary) return <Loading inline />;
 
   // Optional in the generated type because the field carries a default on the
   // server. That is the contract telling the truth, so it is defaulted rather
