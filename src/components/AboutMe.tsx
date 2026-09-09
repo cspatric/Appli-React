@@ -7,8 +7,6 @@
  * (`#/sobre-mim/edit/experience`), because a person who came here to fix one
  * period does not want a form for the whole profile.
  */
-import { useState } from 'react';
-
 import type {
   EditableSection,
   ProfileEntry,
@@ -170,7 +168,6 @@ function ProjectList({ projects, onEdit, t }: {
 
 export function AboutMe({ profile, onEdit }: Props) {
   const t = useT();
-  const [explaining, setExplaining] = useState(false);
   const { header } = profile;
   const name = header.name ?? '';
   const entries: Record<string, ProfileEntry[]> = {
@@ -238,19 +235,6 @@ export function AboutMe({ profile, onEdit }: Props) {
               {t(ready ? 'profile.ready' : 'profile.notReady')}
             </p>
 
-            {/* A real control rather than a decoration: it opens the sentence
-                that says what this page is for. An icon that does nothing is
-                worse than no icon. On a narrow screen it sits here, after the
-                badge; on a wide one it moves to the card's top corner. */}
-            <button
-              type="button"
-              className="hero-info"
-              aria-label={t('profile.whatIsThis')}
-              aria-expanded={explaining}
-              onClick={() => setExplaining(!explaining)}
-            >
-              <InfoIcon />
-            </button>
 
             <div className="hero-links">
               {['website', 'linkedin', 'github', 'email'].map((key) => {
@@ -271,7 +255,6 @@ export function AboutMe({ profile, onEdit }: Props) {
 
         </div>
 
-        {explaining && <p className="hero-note">{t('profile.about')}</p>}
       </section>
 
       {ENTRY_SECTIONS.map(({ key, labels }) => (
