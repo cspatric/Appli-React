@@ -21,6 +21,7 @@ import type { InsightReading, JobInsight } from '../api/client';
 import { readingIn } from '../insight';
 import type { Reading } from '../hooks/usePostingReading';
 import { useI18n, type Translate } from '../i18n';
+import { InsightRadar } from './InsightRadar';
 
 const PERIODS: Record<string, string> = {
   month: 'insight.perMonth',
@@ -230,6 +231,10 @@ export function JobInsightPanel({ reading }: { reading: Reading }) {
 
       <Pay insight={insight} t={t} locale={locale} />
       <Match insight={insight} prose={prose} t={t} />
+      {/* Only once the model has answered, and only when it gave enough axes
+          to be a shape. Before that this column is short and the space beside
+          the advert is empty, which is honest: there is nothing to chart. */}
+      <InsightRadar areas={prose.dimensions ?? []} />
     </section>
   );
 }
