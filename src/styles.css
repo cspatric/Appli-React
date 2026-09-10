@@ -70,6 +70,9 @@
      scrim that does the rest of the work; a menu sits straight over the page,
      and six per cent of the heading behind it is legible enough to read. */
   --pane-menu: #ffffff;
+  /* A field with the cursor in it. Brighter than `--on-card`, which is the
+     whole signal: the field being typed into is lifted off the card. */
+  --field-focus: #ffffff;
 
   --ink: #1a1a2e;
   --ink-soft: #55556e;
@@ -171,6 +174,9 @@
      otherwise be a window onto the page behind it. */
   --dark-pane-popup: #161618;
   --dark-pane-menu: #1c1c24;
+  /* Lighter than `--dark-on-card`, not white: the light theme brightens a
+     focused field and so does this one, in the direction its own ground runs. */
+  --dark-field-focus: rgba(255, 255, 255, .11);
 
   --dark-ink: #ededee;
   --dark-ink-soft: #9d9da3;
@@ -214,14 +220,12 @@
     --glass-hairline: var(--dark-glass-hairline);
     --on-card: var(--dark-on-card);
     --on-card-hover: var(--dark-on-card-hover);
-    --on-card: var(--dark-on-card);
-  --on-card-hover: var(--dark-on-card-hover);
-  --surface: var(--dark-surface);
+    --surface: var(--dark-surface);
     --surface-sunken: var(--dark-surface-sunken);
     --line: var(--dark-line);
     --pane-popup: var(--dark-pane-popup);
-  --pane-menu: var(--dark-pane-menu);
     --pane-menu: var(--dark-pane-menu);
+    --field-focus: var(--dark-field-focus);
     --ink: var(--dark-ink);
     --ink-soft: var(--dark-ink-soft);
     --ink-faint: var(--dark-ink-faint);
@@ -256,6 +260,19 @@
   --surface-sunken: var(--dark-surface-sunken);
   --line: var(--dark-line);
   --pane-popup: var(--dark-pane-popup);
+  /* These three were in the block above and not in this one, and the gap is
+     the whole "dark mode is broken" report: `--on-card` is what fills a text
+     field and `--pane-menu` is what fills a dropdown, so choosing dark by hand
+     left every input and every menu on their light fills while the ink went
+     near-white. White text on a white field, and only for the explicit choice
+     -- a machine already set to dark looked perfect, which is why it survived.
+
+     Two lists of the same thing drift. There is a test beside this file now
+     that fails when they do. */
+  --on-card: var(--dark-on-card);
+  --on-card-hover: var(--dark-on-card-hover);
+  --pane-menu: var(--dark-pane-menu);
+  --field-focus: var(--dark-field-focus);
   --ink: var(--dark-ink);
   --ink-soft: var(--dark-ink-soft);
   --ink-faint: var(--dark-ink-faint);
@@ -972,7 +989,7 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
   display: grid; place-items: center;
   width: 26px; height: 26px; padding: 0;
   border: 0; border-radius: 50%;
-  background: rgba(255, 255, 255, .82); color: var(--ink-faint);
+  background: var(--pane-popup); color: var(--ink-faint);
   opacity: .45; transition: opacity .15s ease, color .15s ease;
 }
 .template-tile:hover .template-see,
@@ -1344,10 +1361,15 @@ textarea[readonly]:focus, input[readonly]:focus, select:disabled:focus {
   border-color: var(--pane-edge-soft); background: var(--on-card);
 }
 
+/* The focused fill, and the one literal colour in this file that could not
+   survive a dark theme. `#ffffff` here meant a focused field went white while
+   its text stayed `--ink` -- which is near-white in the dark -- so typing into
+   any field on a phone at night produced white on white. Its own token, set
+   beside every other pane colour, so the two themes answer it separately. */
 textarea:focus, input:focus, select:focus {
   outline: none;
   border-color: rgba(124, 58, 237, .4);
-  background: #ffffff;
+  background: var(--field-focus);
 }
 .pair { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px; margin-top: 14px; }
 @media (max-width: 640px) { .pair { grid-template-columns: 1fr; } }
@@ -2242,6 +2264,45 @@ button.small { padding: 7px 13px; font-size: 13px; }
    back from it. Not `.ghost` and not `.button` — both draw a panel, and this
    belongs under the form as text somebody reads rather than as a third control
    competing with the submit. */
+/* Language and theme, under the way out of the form, and deliberately quiet.
+   
+   They used to float in the corners of the screen -- `position: absolute` on
+   the language, `position: fixed` on the theme -- which on a phone put two
+   controls on top of the panel they were floating over.
+   
+   In the flow they cost nothing, but they are the least important thing on a
+   screen somebody came to sign in on, and they have to look it: no border, no
+   fill, no panel. Two small glyphs at two thirds opacity, which come up to
+   full when a pointer or a keyboard actually arrives on them. The rule is that
+   somebody who needs the language finds it, and nobody else notices it is
+   there. */
+.gate-preferences {
+  display: flex; align-items: center; justify-content: center; gap: 2px;
+  margin-top: 10px;
+  opacity: .62;
+  transition: opacity .16s ease;
+}
+.gate-preferences:hover,
+.gate-preferences:focus-within { opacity: 1; }
+
+/* Stripped to the glyph. Both controls draw their own surface elsewhere --
+   a bordered pill for the picker, a filled square for the toggle -- and here
+   both would read as buttons competing with the submit above them. */
+.gate-preferences .picker { width: auto; }
+.gate-preferences .picker-button,
+.gate-preferences .icon {
+  background: none; border-color: transparent;
+  padding: 5px 7px;
+  color: var(--ink-faint);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.gate-preferences .picker-button:hover,
+.gate-preferences .icon:hover { background: var(--on-card); color: var(--ink-soft); }
+.gate-preferences .picker-value { font-size: 12.5px; }
+/* The chevron is noise at this size: the globe already says it opens something,
+   and the list is three items. */
+.gate-preferences .picker-button > svg:last-child { display: none; }
+
 .gate-link {
   background: none; border: 0; padding: 4px 0; margin: 0 auto;
   color: var(--ink-soft); font-size: 12.5px; font-weight: 560;
@@ -2514,7 +2575,7 @@ textarea[aria-invalid='true'] {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   background: transparent;
   border-bottom: 1px solid transparent;
-  padding: 10px 30px; position: sticky; top: 0; z-index: 5;
+  padding: 14px 30px; position: sticky; top: 0; z-index: 5;
   transition: background .2s ease, border-color .2s ease;
 }
 .topbar.is-stuck {
@@ -2723,7 +2784,22 @@ textarea[aria-invalid='true'] {
    instead of leaving the ground colour to run out halfway down and the install
    banner to ride up the screen. Every section is exactly one viewport tall at
    its shortest, and the frame around it never has to resize. */
-.main-column { display: flex; flex-direction: column; min-width: 0; background: var(--ground-content); }
+.main-column {
+  display: flex; flex-direction: column; min-width: 0;
+  background: var(--ground-content);
+  /* `clip`, not `hidden`. Both contain a child that is wider than the column,
+     and only one of them keeps the top bar working: `overflow: hidden` makes
+     this a scroll container, and `position: sticky` inside a scroll container
+     sticks to *that* box rather than to the viewport, so the bar would scroll
+     away with the page. `clip` contains without scrolling.
+
+     It is a net, not a licence: anything genuinely wide — a table, a template
+     strip — still gets its own `overflow-x: auto` so it can be read. What this
+     stops is a stray few pixels turning the whole page into something that
+     scrolls sideways, which on a phone drags the sticky bar off the screen
+     edge and reads as the bar being cut. */
+  overflow-x: clip;
+}
 
 /* --- Installing, offered --- */
 
@@ -2775,7 +2851,12 @@ textarea[aria-invalid='true'] {
        duration rather than interpolating. */
     visibility: hidden;
     transition: transform .24s cubic-bezier(.2, .8, .3, 1), visibility .24s;
-    background: rgba(255, 255, 255, .82);
+    /* Opaque and themed. This was a literal `rgba(255, 255, 255, .82)`, so the
+       drawer stayed white in the dark while the page behind it was near-black
+       -- the "nav and background are different colours" report. `--pane-popup`
+       is the token for exactly this: a surface that floats over the page and
+       has to stop the page showing through it. */
+    background: var(--pane-popup);
     border-right: 1px solid var(--pane-edge);
     padding: 18px 14px calc(18px + env(safe-area-inset-bottom));
     overflow-y: auto;
@@ -2798,10 +2879,24 @@ textarea[aria-invalid='true'] {
   .drawer-close { margin-left: auto; }
 
   .topbar {
-    padding: 8px 14px;
-    padding-top: calc(8px + env(safe-area-inset-top));
+    padding: 12px calc(20px + env(safe-area-inset-right))
+             12px calc(20px + env(safe-area-inset-left));
+    /* Two more at the top than at the bottom, and the asymmetry is on purpose.
+       
+       On an iPhone in Safari the viewport begins under the status bar, so
+       `env(safe-area-inset-top)` is zero and the bar's own padding is all that
+       separates the controls from the edge of the browser chrome. Even padding
+       reads as top-heavy there: the row sits against the chrome above it with
+       clear space below. Two pixels is what closes it. */
+    padding-top: calc(14px + env(safe-area-inset-top));
     gap: 10px;
   }
+  /* The title gives way before the controls do. Without this the row's
+     intrinsic width can exceed the screen, and a `position: sticky` bar in a
+     page that scrolls sideways is dragged with it — which is the top bar
+     "cutting" as you scroll: it is not clipped, it is off to one side. */
+  .topbar-left { flex: 1; min-width: 0; }
+  .topbar-title { min-width: 0; }
   .locale-picker .picker-button { padding: 4px 6px; }
   /* Enough for the longest of the three names. The native select this
      replaced was capped at 3.4em, which cut "Português" to "Port…" — a
@@ -2810,11 +2905,19 @@ textarea[aria-invalid='true'] {
   .topbar-credits { padding: 6px 12px; }
   .topbar-credits-word { display: none; }
 
-  .main { padding: 18px 14px calc(28px + env(safe-area-inset-bottom)); }
+  /* The gutter, widened. 14px put the cards almost against the bezel, and a
+     card's own padding then had to do the work of both. `env(safe-area-inset-*)`
+     is added rather than maxed: in portrait both are zero and this is simply
+     20px; in landscape on a notched phone it is 20px clear of the notch. */
+  .main {
+    padding: 18px calc(20px + env(safe-area-inset-right))
+             calc(28px + env(safe-area-inset-bottom))
+             calc(20px + env(safe-area-inset-left));
+  }
   .page-head { margin-bottom: 16px; }
   h1 { font-size: 19px; }
 
-  .card { padding: 15px; border-radius: 17px; }
+  .card { padding: 18px; border-radius: 17px; }
   .grid { gap: 12px; }
 
   .hero { gap: 14px; }
@@ -2851,7 +2954,8 @@ textarea[aria-invalid='true'] {
     position: sticky; bottom: 0; z-index: 20;
     margin: 0 10px calc(10px + env(safe-area-inset-bottom));
     padding: 10px 12px;
-    background: rgba(255, 255, 255, .84);
+    /* Themed for the same reason as the drawer: it floats over the page. */
+    background: var(--pane-popup);
     -webkit-backdrop-filter: var(--blur-heavy); backdrop-filter: var(--blur-heavy);
     border: 1px solid var(--pane-edge);
     border-radius: var(--radius);
@@ -2883,7 +2987,28 @@ textarea[aria-invalid='true'] {
  * all. Sizing the controls is the fix that costs nobody anything. */
 
 @media (pointer: coarse) {
-  input, textarea, select, .pix-side textarea { font-size: 16px; }
+  /* No double-tap-to-zoom on anything that is pressed.
+     
+     This is the half of "stop the page zooming" that can be done without
+     taking pinch-zoom away: a double tap on a button zooms by default, and on
+     a form with two buttons side by side it fires constantly. Pinch is left
+     alone deliberately — see the note in `index.html` — and iOS Safari ignores
+     `user-scalable=no` anyway, so the viewport tag would cost Android users
+     their zoom and change nothing on the phone this was reported from. */
+  button, .button, a, label, summary, .icon, .nav button,
+  input, textarea, select { touch-action: manipulation; }
+
+  /* Every typed control, by the same selector list the base rule uses.
+     
+     This said `input, textarea, select` and did nothing for most fields: the
+     base rule above matches `input[type='text']` and friends, which is one
+     attribute selector more specific than a bare `input`, so `font: inherit`
+     -- 14px, from the body -- kept winning and iOS kept zooming on focus.
+     Specificity, not source order, was the bug. */
+  textarea, select, .pix-side textarea,
+  input[type='text'], input[type='url'], input[type='email'], input[type='password'],
+  input[type='tel'], input[type='number'], input[type='search'],
+  input[type='date'], input[type='month'] { font-size: 16px; }
 
   /* A 26px control is under every published minimum for a fingertip. The box
      stays 26px where it is drawn — this grows what answers the tap. */
@@ -3099,7 +3224,7 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
 .landing-bar {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; gap: 20px;
-  padding: 12px max(20px, 4vw);
+  padding: 12px max(40px, 5vw);
   padding-top: calc(12px + env(safe-area-inset-top));
   border-bottom: 1px solid var(--pane-edge-soft);
 }
@@ -3118,16 +3243,34 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
 }
 .landing-nav a:hover { color: var(--ink); }
 .landing-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+/* No `margin-left: auto` here, deliberately, and it is worth saying why since
+   the obvious fix is to add one.
+
+   `.landing-tools` above already collects the free space, and everything after
+   it rides along to the right edge — so the theme, the language and the button
+   end up as one group in the right corner, which is the arrangement. Give this
+   one an `auto` margin as well and there are two of them: flexbox splits the
+   free space *between* them, and the two preference controls drift into the
+   middle of the bar with a gap on either side.
+
+   The narrow layout is the case that needs an anchor, because there the tools
+   leave the bar entirely and take theirs with them. It sets one, down in the
+   560px block, where it is the only `auto` in the row. */
 .landing-actions { display: flex; gap: 8px; }
 
 /* --- Sections --- */
 
 .landing main { flex: 1; }
 .landing-section {
-  padding: 72px max(20px, 4vw);
+  padding: 72px max(40px, 5vw);
   /* The content column, not the section: the band behind it runs edge to edge
-     and the words inside it stop where they are readable. */
-  --column: 1120px;
+     and the words inside it stop where they are readable.
+     
+     1040 rather than 1120: on a wide screen the extra eighty pixels were not
+     making anything more readable, they were pushing the two ends of every row
+     further apart. A narrower column with a wider gutter is the same page,
+     more centred. */
+  --column: 1040px;
 }
 .landing-section > h2,
 .landing-section > .landing-sub,
@@ -3292,7 +3435,7 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
 /* --- The last ask --- */
 
 .landing-final {
-  padding: 76px max(20px, 4vw);
+  padding: 76px max(40px, 5vw);
   text-align: center;
   background: var(--hero-band); color: #fff;
 }
@@ -3407,7 +3550,7 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
 }
 
 @media (max-width: 560px) {
-  .landing-section { padding: 52px max(16px, 4vw); }
+  .landing-section { padding: 52px max(24px, 5vw); }
   .landing-section > h2 { font-size: 24px; }
   /* Both doors stay. Hiding "sign in" on a phone leaves somebody who already
      has an account with nothing to press but "create account", and the footer
@@ -3434,6 +3577,10 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
     margin-left: 0;
     display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
   }
+  /* The anchor the tools just took with them. With the preferences out of the
+     bar there is nothing left to collect the free space, and the button sat
+     against the wordmark instead of in the corner. */
+  .landing-actions { margin-left: auto; }
   /* Opaque, not glass: these float over whatever section is scrolling past,
      and glass over a violet band is a smudge. */
   .landing-tools .icon,
@@ -3456,7 +3603,6 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
 }
 
 /* The gate's way back to the page that sent them here. */
-.gate-back { position: absolute; top: 16px; left: 16px; z-index: 3; }
 
 /* The wait while a PDF is parsed. A row rather than a centred wheel: it sits
    under the drop zone and has to read as "this one is working", not as the
@@ -3694,14 +3840,12 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
 /* The language picker, where it sits on the two signed-out screens. Two
    classes for the same reason as `.picker.locale-picker` above: `.picker`
    declares `position: relative` and is declared after this. */
-.picker.gate-locale { position: absolute; top: 16px; right: 16px; z-index: 3; }
 
 /* On a phone the theme toggle comes back to this corner, so the pill moves
    over to leave it room. Declared here rather than with the rest of the
    narrow rules, which come earlier in this file than the base rule above and
    would lose to it. */
 @media (max-width: 720px) {
-  .picker.gate-locale { top: 14px; right: 50px; }
 }
 
 @media (max-width: 960px) {
@@ -3724,8 +3868,8 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
  */
 
 .landing-abroad {
-  max-width: 1120px; margin-inline: auto;
-  padding: 72px max(20px, 4vw);
+  max-width: 1040px; margin-inline: auto;
+  padding: 72px max(40px, 5vw);
 }
 .landing-abroad > h2 { font-size: 30px; letter-spacing: -.03em; }
 
@@ -3783,7 +3927,7 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
 }
 
 @media (max-width: 560px) {
-  .landing-abroad { padding: 52px max(16px, 4vw); }
+  .landing-abroad { padding: 52px max(24px, 5vw); }
   .landing-abroad > h2 { font-size: 24px; }
   .landing-abroad-ask { flex-direction: column; align-items: stretch; text-align: center; }
   .landing-abroad-ask p { max-width: none; font-size: 17px; }
@@ -3902,13 +4046,30 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
 .picker-option.is-on { color: var(--accent-strong); font-weight: 560; }
 .picker-option svg { flex: none; }
 
+/* Opened upward, when `Picker` measured no room below. Anchored by `bottom`
+   rather than moved with a transform: the list has to grow away from the
+   button as options are added, and a transform would grow it downward and
+   then slide it, which is a visible jump on the frame it opens. */
+.picker-list.is-up {
+  top: auto; bottom: calc(100% + 6px);
+  animation-name: picker-in-up;
+  box-shadow: 0 -16px 40px rgba(12, 10, 26, .18);
+}
+
 @keyframes picker-in {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
 }
 
+/* The same arrival from the other side, so the list always appears to come
+   out of the button rather than towards it. */
+@keyframes picker-in-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .picker-list { animation: none; }
+  .picker-list, .picker-list.is-up { animation: none; }
   .picker-button > svg { transition: none; }
 }
 
