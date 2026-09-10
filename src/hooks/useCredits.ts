@@ -7,7 +7,15 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 
-import { api, type CreditBalance, type Plan } from '../api/client';
+import { api, type CreditBalance, type PaymentConfig, type Plan } from '../api/client';
+
+/** What the checkout is told before the catalogue answers, and if it never does. */
+const NO_PAYMENT: PaymentConfig = {
+  provider: '',
+  public_key: '',
+  card_enabled: false,
+  test_mode: false,
+};
 
 export interface Credits {
   enabled: boolean;
@@ -15,6 +23,11 @@ export interface Credits {
   perResume: number;
   history: NonNullable<CreditBalance['history']>;
   plans: Plan[];
+  /** How the checkout can take money here: which provider, and its
+   *  publishable key. Travels with the catalogue because it arrives with the
+   *  catalogue -- a second request to find out whether the card tab can exist
+   *  is a second way for the two answers to disagree. */
+  payment: PaymentConfig;
   buying: string | null;
   message: string | null;
   refresh: () => void;
@@ -24,6 +37,10 @@ export interface Credits {
 export function useCredits(signedIn: boolean): Credits {
   const [account, setAccount] = useState<CreditBalance | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
+  // Explicit rather than `{}`: the fields are required in the schema, so an
+  // empty object is not one of these. "No provider" is every field at its
+  // off value, which is also what a failed request should leave behind.
+  const [payment, setPayment] = useState<PaymentConfig>(NO_PAYMENT);
   const [buying, setBuying] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -38,7 +55,13 @@ export function useCredits(signedIn: boolean): Credits {
   useEffect(() => {
     // The catalogue is public: somebody deciding whether to sign up has to be
     // able to see the price first.
-    void api.plans().then((body) => setPlans(body.plans)).catch(() => undefined);
+    void api
+      .plans()
+      .then((body) => {
+        setPlans(body.plans);
+        setPayment(body.payment ?? NO_PAYMENT);
+      })
+      .catch(() => undefined);
   }, []);
 
   const buy = useCallback(
@@ -74,6 +97,7 @@ export function useCredits(signedIn: boolean): Credits {
     perResume: account?.credits_per_resume ?? 1,
     history: account?.history ?? [],
     plans,
+    payment,
     buying,
     message,
     refresh,
