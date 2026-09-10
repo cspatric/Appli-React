@@ -7,10 +7,10 @@
  * a column that holds a sentence, it can only compose one and read it back by
  * splitting on a colon and hoping.
  *
- * **The level is a `<select>` and the name is not.** The six CEFR levels are
- * the same six strings in every language, so they are a closed list; the name
- * is a word somebody types and it is translated like every other written field.
- * That split is the whole reason this works.
+ * **The level is picked from a list and the name is not.** The six CEFR levels
+ * are the same six strings in every language, so they are a closed list; the
+ * name is a word somebody types and it is translated like every other written
+ * field. That split is the whole reason this works.
  *
  * **A level that is not one of the six is kept and offered.** The profiles that
  * exist say "Nativo", which is true and is not CEFR. Dropping it so the dropdown
@@ -20,6 +20,7 @@
 import type { SpokenLanguage } from '../api/client';
 import type { Editor } from '../hooks/useProfileEditor';
 import { useT } from '../i18n';
+import { Picker } from './Picker';
 import { SECTION_TITLES } from '../profile';
 import { SaveBar } from './SaveBar';
 
@@ -53,8 +54,8 @@ export function LanguageEditor({ editor }: { editor: Editor<SpokenLanguage[]> })
       <div className="editor-list">
         {draft.map((row, index) => {
           const level = row.level ?? '';
-          // An unrecognised level joins the list rather than being replaced by
-          // the first option, which is how a `<select>` silently rewrites data
+          // An unrecognised level joins the list rather than being replaced
+          // by the first option, which is how a picker silently rewrites data
           // it does not recognise.
           const options = CEFR.includes(level as (typeof CEFR)[number]) || !level
             ? CEFR
@@ -88,19 +89,18 @@ export function LanguageEditor({ editor }: { editor: Editor<SpokenLanguage[]> })
                     onChange={(event) => update(index, { name: event.target.value })}
                   />
                 </label>
-                <label>
-                  {t('field.level')}
-                  <select
+                <div className="field">
+                  <span className="field-name">{t('field.level')}</span>
+                  <Picker
                     value={level}
-                    onChange={(event) => update(index, { level: event.target.value })}
-                  >
-                    {options.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    options={options.map((option) => ({ value: option, label: option }))}
+                    onChange={(next) => update(index, { level: next })}
+                    // The row's own name is in the accessible name, because
+                    // there are as many of these on the page as there are
+                    // languages and "Nível" alone names none of them.
+                    label={`${t('field.level')}: ${row.name || t('field.language')}`}
+                  />
+                </div>
               </div>
             </fieldset>
           );

@@ -43,15 +43,16 @@ export function DocumentIcon() {
 }
 
 export function LogoIcon() {
+  // The same A as `public/favicon.svg`, in `currentColor` and without the
+  // tile: here it is drawn inside `.brand-mark`, which already carries the
+  // gradient. Two files hold this shape and they have to agree, so a change
+  // to one is a change to both -- there is a test that says so.
   return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M6 4.5h8.5L19 9v10.5H6z"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinejoin="round"
-      />
-      <path d="M9 12.5h7M9 16h5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+    <svg width="18" height="18" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+        <path strokeWidth="5.1" d="M7 25.2 16 7.3l9 17.9" />
+        <path strokeWidth="4.5" d="M11.5 19.6h9" />
+      </g>
     </svg>
   );
 }
@@ -242,6 +243,43 @@ export function ChevronLeftIcon() {
   );
 }
 
+export function UploadIcon() {
+  return (
+    <svg {...base} aria-hidden="true">
+      <path d="M12 16.2V4.6" />
+      <path d="M7.6 9l4.4-4.4L16.4 9" />
+      <path d="M4.8 15.4v2.8a2 2 0 0 0 2 2h10.4a2 2 0 0 0 2-2v-2.8" />
+    </svg>
+  );
+}
+
+export function ShieldIcon() {
+  return (
+    <svg {...base} aria-hidden="true">
+      <path d="M12 3.4l6.6 2.6v5.4c0 4-2.7 7.3-6.6 8.6-3.9-1.3-6.6-4.6-6.6-8.6V6z" />
+      <path d="M9.3 12.1l1.9 1.9 3.5-3.7" />
+    </svg>
+  );
+}
+
+export function BoltIcon() {
+  return (
+    <svg {...base} aria-hidden="true">
+      <path d="M13.2 3.2 5.8 13h5l-.8 7.8L17.4 11h-5z" />
+    </svg>
+  );
+}
+
+export function TargetIcon() {
+  return (
+    <svg {...base} aria-hidden="true">
+      <circle cx="12" cy="12" r="8.4" />
+      <circle cx="12" cy="12" r="4.4" />
+      <circle cx="12" cy="12" r="0.6" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function CheckCircleIcon() {
   return (
     <svg {...base} aria-hidden="true">
@@ -341,6 +379,23 @@ export function CheckIcon() {
   return (
     <svg {...base} aria-hidden="true">
       <path d="M4.8 12.6l4.6 4.6L19.2 7.4" />
+    </svg>
+  );
+}
+
+export function CompassIcon() {
+  return (
+    <svg {...base} aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15.2 8.8l-1.7 4.7-4.7 1.7 1.7-4.7z" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon() {
+  return (
+    <svg {...base} aria-hidden="true">
+      <path d="M6.4 9.6l5.6 5.4 5.6-5.4" />
     </svg>
   );
 }

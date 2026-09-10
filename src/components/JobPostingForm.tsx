@@ -23,6 +23,7 @@ import type { GenerationRequest, ImportedPosting } from '../api/client';
 import type { Reading } from '../hooks/usePostingReading';
 import { useT } from '../i18n';
 import { PencilIcon } from './icons';
+import { Picker } from './Picker';
 
 /**
  * The résumé's own language, which is not the interface's.
@@ -140,19 +141,14 @@ export function JobPostingForm({
           asking for the résumé in another language. */}
       <div className="pair">
         <div>
-          <label htmlFor="language">{t('form.resumeLanguage')}</label>
-          <select
-            id="language"
+          <label htmlFor="language" id="language-label">{t('form.resumeLanguage')}</label>
+          <Picker
             value={language}
+            options={LANGUAGES}
             disabled={settled}
-            onChange={(event) => onLanguage(event.target.value as GenerationRequest['language'])}
-          >
-            {LANGUAGES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+            onChange={(next) => onLanguage(next as GenerationRequest['language'])}
+            labelledBy="language-label"
+          />
         </div>
         <div>
           <label htmlFor="notes">
