@@ -31,7 +31,9 @@ function promptEvent(outcome: 'accepted' | 'dismissed' = 'accepted') {
 }
 
 beforeEach(() => {
-  sessionStorage.clear();
+  // The banner's own dismissal, and only it: see `setup.ts` for what else
+  // lives in session storage.
+  sessionStorage.removeItem('install-banner-dismissed');
 });
 
 describe('the permanent offer', () => {

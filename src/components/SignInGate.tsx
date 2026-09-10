@@ -34,17 +34,15 @@ import { useState, type FormEvent } from 'react';
 
 import { ApiError, api, type AuthProviderList } from '../api/client';
 import { useI18n } from '../i18n';
+import { LocalePicker } from './LocalePicker';
+import { ThemeToggle } from './ThemeToggle';
 import { PasswordField } from './PasswordField';
 import { clearReferral, pendingReferral } from '../referral';
-import { useTheme } from '../hooks/useTheme';
 import {
-  AutoThemeIcon,
   GoogleMark,
   KeyMark,
   LogoIcon,
   MicrosoftMark,
-  MoonIcon,
-  SunIcon,
 } from './icons';
 
 type Mode = 'in' | 'up' | 'forgot';
@@ -61,6 +59,17 @@ interface Props {
    * form on every single sign-in.
    */
   onSignedIn: (created: boolean) => void;
+  /**
+   * Which door this screen opens on.
+   *
+   * The landing page has two buttons and they have to mean different things:
+   * "create an account" leading to a form that asks for a password nobody has
+   * yet is the kind of small wrongness that makes somebody close the tab. Only
+   * the initial mode -- the switch inside the screen still works.
+   */
+  initial?: Mode;
+  /** Back to the landing page. Absent when there is nowhere to go back to. */
+  onBack?: () => void;
 }
 
 function providerMark(name: string) {
@@ -70,13 +79,12 @@ function providerMark(name: string) {
   return <KeyMark />;
 }
 
-export function SignInGate({ providers = [], onSignedIn }: Props) {
+export function SignInGate({ providers = [], onSignedIn, initial = 'in', onBack }: Props) {
   // The generated type marks `providers` optional because the field carries a
   // default on the server. That is the contract telling the truth, so the
   // default lives here rather than being asserted away.
   const { t, locale } = useI18n();
-  const theme = useTheme();
-  const [mode, setMode] = useState<Mode>('in');
+  const [mode, setMode] = useState<Mode>(initial);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -159,14 +167,22 @@ export function SignInGate({ providers = [], onSignedIn }: Props) {
 
   return (
     <main className="gate-wrap">
-      <button
-        type="button"
-        className="icon gate-theme"
-        aria-label={t('common.theme.next', { current: t(`common.theme.${theme.theme}`) })}
-        onClick={theme.cycle}
-      >
-        {theme.theme === 'light' ? <SunIcon /> : theme.theme === 'dark' ? <MoonIcon /> : <AutoThemeIcon />}
-      </button>
+      {/* The way back to the page that sent them here. Absent when this screen
+          is the whole application -- a back button to nowhere is worse than
+          none. */}
+      {onBack && (
+        <button type="button" className="ghost small gate-back" onClick={onBack}>
+          {t('gate.back')}
+        </button>
+      )}
+
+      {/* The language, on the one screen where somebody may not yet read the
+          one this guessed. The application has this in its preferences menu;
+          before signing in there is no menu, and a wrong guess with no way to
+          disagree with it is the worst place for one. */}
+      <LocalePicker className="gate-locale" />
+
+      <ThemeToggle className="gate-theme" />
 
       {/* The modifier drives every transform below, so the two panels can never
           disagree about which door is open. */}

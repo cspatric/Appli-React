@@ -60,6 +60,11 @@ beforeEach(() => {
 });
 
 describe('who meets the opening questions', () => {
+  // The sign-in form has its own address now: `/` is the front page, which is
+  // what a stranger should meet first. These tests are about the form, so they
+  // start where the form is.
+  beforeEach(() => window.history.pushState(null, '', '/login'));
+
   it('a new account, right after signing up', async () => {
     withApi({ session: () => Promise.resolve(session({ authenticated: false })) });
     const user = userEvent.setup();

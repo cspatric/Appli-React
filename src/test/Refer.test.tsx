@@ -5,7 +5,7 @@
  * spent at another, and between them somebody reloads. So most of this is about
  * where it lives rather than about what the page draws.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -38,8 +38,19 @@ const summary = (over = {}) => ({
 
 describe('the referral code, from a link to a sign-up', () => {
   beforeEach(() => {
-    window.sessionStorage.clear();
-    window.history.replaceState(null, '', '/');
+    // The referral code, and only it: the suite's setup puts a flag beside
+    // it that keeps the referral advert from opening over every render.
+    //
+    // Cleared through `clearReferral` rather than by reaching into storage:
+    // the code moved into a cookie, so removing a `sessionStorage` key stopped
+    // removing anything and one test's code leaked into the next.
+    clearReferral();
+    window.sessionStorage.removeItem('ref');
+    // The sign-in form has its own address now: `/` is the front page, which is
+    // what a stranger should meet first. These tests are about what the form
+    // does with a referral, so they start where the form is -- and with a clean
+    // query string, which is what the first one is checking.
+    window.history.replaceState(null, '', '/login');
   });
 
   it('is taken out of the address bar as soon as it is read', () => {
@@ -51,6 +62,17 @@ describe('the referral code, from a link to a sign-up', () => {
     captureReferral();
 
     expect(window.location.search).toBe('');
+    expect(pendingReferral()).toBe('ABCD2345');
+  });
+
+  it('outlives the tab, which is the whole reason it is a cookie', () => {
+    window.history.replaceState(null, '', '/?ref=ABCD2345');
+    captureReferral();
+
+    // What `sessionStorage` used to throw away at this exact point: most people
+    // read a landing page in one visit and sign up in another.
+    window.sessionStorage.clear();
+
     expect(pendingReferral()).toBe('ABCD2345');
   });
 
@@ -85,13 +107,18 @@ describe('the referral code, from a link to a sign-up', () => {
     vi.spyOn(api, 'session').mockResolvedValue(session({ authenticated: false }));
     vi.spyOn(api, 'providers').mockResolvedValue({ enabled: true, providers: [] });
     const register = vi.spyOn(api, 'register').mockResolvedValue(session({ authenticated: true }));
+    // An invite link lands on the front page, which is where a link sent to
+    // somebody who has never heard of this should land. The code is taken out
+    // of the address on arrival and has to survive the click through to the
+    // form -- which is the whole thing this test is about.
     window.history.replaceState(null, '', '/?ref=ABCD2345');
     captureReferral();
     const user = userEvent.setup();
 
     render(<App />);
-    await user.click(await screen.findByRole('button', { name: 'Criar conta' }));
-    await user.type(screen.getByLabelText('E-mail'), 'novo@x.com');
+    const bar = await screen.findByRole('banner');
+    await user.click(within(bar).getByRole('button', { name: 'Criar conta' }));
+    await user.type(await screen.findByLabelText('E-mail'), 'novo@x.com');
     await user.type(screen.getByLabelText('Senha'), 'senha-secreta');
     await user.click(screen.getByRole('button', { name: 'Criar conta' }));
 
@@ -105,8 +132,11 @@ describe('the referral code, from a link to a sign-up', () => {
     vi.spyOn(api, 'providers').mockResolvedValue({ enabled: true, providers: [] });
     window.history.replaceState(null, '', '/?ref=ABCD2345');
     captureReferral();
+    const user = userEvent.setup();
 
     render(<App />);
+    const bar = await screen.findByRole('banner');
+    await user.click(within(bar).getByRole('button', { name: 'Criar conta' }));
 
     expect(await screen.findByText(/convidado/i)).toBeInTheDocument();
   });
@@ -125,7 +155,11 @@ describe('the referral code, from a link to a sign-up', () => {
 
 describe('the invite page', () => {
   beforeEach(() => {
-    window.sessionStorage.clear();
+    // The referral code, and only it: the suite's setup puts a flag beside
+    // it that keeps the referral advert from opening over every render. It
+    // lives in a cookie now rather than in `sessionStorage`, because a landing
+    // page read today and an account created on Thursday are not one visit.
+    document.cookie = 'ref=; Path=/; Max-Age=0';
     window.history.replaceState(null, '', '/');
   });
 

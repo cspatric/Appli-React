@@ -149,12 +149,22 @@ const MARKERS: Record<GradeLanguage, string[]> = {
 
 // --- What counts as what -----------------------------------------------------
 
-/** An email address, loosely: enough to know one is there, not to validate it. */
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+/**
+ * An email address, loosely: enough to know one is there, not to validate it.
+ *
+ * Every part is length-bounded, and that is not pedantry about RFC limits. An
+ * unbounded `[\w.+-]+` before the `@` backtracks from every position in the
+ * text on input that has no `@` in it at all, which is quadratic — and a PDF
+ * that came out as fifty thousand characters of one word took long enough to
+ * look like the tab had frozen. Bounded, each start position costs at most
+ * sixty-four steps and the whole scan is linear.
+ */
+const EMAIL = /[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{2,63}/;
 
-//: Seven or more digits with the usual separators between them. Deliberately
-//: loose: this is asking "is there a phone number", not parsing one.
-const PHONE = /(?:\+?\d[\s().-]?){9,}/;
+//: Nine or more digits with the usual separators between them. Deliberately
+//: loose: this is asking "is there a phone number", not parsing one. Bounded at
+//: the top for the same reason as the address above.
+const PHONE = /(?:\+?\d[\s().-]?){9,20}/;
 
 const LINK = /(?:https?:\/\/|www\.|linkedin\.com|github\.com|gitlab\.com|behance\.net)/i;
 
@@ -191,6 +201,9 @@ export const BULLET_WORDS_MIN = 4;
 
 /** How often one verb may open a bullet before it reads as a template. */
 export const REPEAT_LIMIT = 4;
+
+/** The most text worth reading. A résumé is a tenth of this. */
+export const MAX_CHARACTERS = 120_000;
 
 function words(text: string): string[] {
   return text.toLowerCase().match(/[\p{L}\p{N}'’-]+/gu) ?? [];
@@ -257,7 +270,11 @@ function check(id: string, level: Level, weight: number, detail: Record<string, 
  * because it is the one thing the text cannot tell you and the one people get
  * wrong most often.
  */
-export function grade(text: string, pages = 1): Report {
+export function grade(raw: string, pages = 1): Report {
+  // Whatever came out of the PDF, cut to a size worth reading. Nothing past
+  // this changes the verdict -- a résumé is a tenth of it — and a file that
+  // arrives as one unbroken megabyte should not be able to hold the tab.
+  const text = raw.slice(0, MAX_CHARACTERS);
   const language = languageOf(text);
   const lower = text.toLowerCase();
   const all = words(text);

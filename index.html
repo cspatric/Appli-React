@@ -14,8 +14,127 @@
          rewrites it when the page is about to paint dark, and `useTheme` keeps
          it in step afterwards. -->
     <meta name="theme-color" content="#ffffff" />
-    <meta name="description" content="Cole o anúncio de uma vaga e leia o currículo montado para ela." />
-    <title>Appli</title>
+
+    <!-- What a search result and a shared link say.
+
+         This is a single-page application, so there is one document and it is
+         written for the page a stranger actually lands on: the front page.
+         Every other route is behind a sign-in and has no business being
+         indexed — see robots.txt, which says so.
+
+         The title is the pattern that works in a result list: what it is, then
+         who it is for. Not "Appli", which tells somebody scanning ten results
+         nothing at all. -->
+    <title>Appli — currículo feito para cada vaga, com IA que não inventa nada</title>
+    <meta
+      name="description"
+      content="Cadastre sua trajetória uma vez. A cada vaga, cole o anúncio e receba um
+               currículo em PDF escrito para ela — em português, inglês ou espanhol. Avalie
+               seu currículo atual de graça, sem cadastro."
+    />
+    <link rel="canonical" href="https://appli.lat/" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="author" content="Appli" />
+
+    <!-- What a link to this looks like when it is pasted into WhatsApp, Slack
+         or LinkedIn, which is how most of the first visitors will arrive. A
+         card with no image is a grey rectangle, and a grey rectangle is a link
+         nobody clicks. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Appli" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:url" content="https://appli.lat/" />
+    <meta property="og:title" content="Um currículo escrito para cada vaga" />
+    <meta
+      property="og:description"
+      content="Cole o anúncio e receba o currículo em PDF, com o que importa em cima.
+               Avalie o seu currículo atual de graça, sem cadastro."
+    />
+    <meta property="og:image" content="https://appli.lat/icons/icon-512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Um currículo escrito para cada vaga" />
+    <meta
+      name="twitter:description"
+      content="Cole o anúncio e receba o currículo em PDF. Avalie o seu currículo atual
+               de graça, sem cadastro."
+    />
+    <meta name="twitter:image" content="https://appli.lat/icons/icon-512.png" />
+
+    <!-- The three languages, pointed at each other. The application serves the
+         same document for all of them and picks the words in the browser, so
+         they are the same URL -- which is exactly what `x-default` is for. -->
+    <link rel="alternate" hreflang="x-default" href="https://appli.lat/" />
+    <link rel="alternate" hreflang="pt" href="https://appli.lat/" />
+    <link rel="alternate" hreflang="en" href="https://appli.lat/" />
+    <link rel="alternate" hreflang="es" href="https://appli.lat/" />
+
+    <!-- Structured data, and only what is true. Two things: the product, and
+         the questions the front page answers, which are the same four in the
+         FAQ section. A rich result for a question this page does not answer is
+         a manual action waiting to happen. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "Appli",
+            "url": "https://appli.lat/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "inLanguage": ["pt-BR", "en", "es"],
+            "description": "Gerador de currículos que escreve um currículo para cada vaga a partir do anúncio, sem inventar experiência.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "BRL",
+              "description": "Criar a conta é grátis; os currículos são pagos por crédito."
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "A IA pode inventar experiência que eu não tenho?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Não. O modelo recebe o seu perfil e escolhe o que entra; o texto que sai é comparado com o que você escreveu, e qualquer coisa sem origem no perfil aparece marcada acima do currículo."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "O PDF passa nos sistemas de triagem?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sim. O PDF é gerado a partir de um modelo LaTeX com texto de verdade, sem imagens, tabelas ou colunas, que é o que costuma quebrar a leitura automática."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Preciso escrever meu perfil três vezes?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Não. Você escreve na língua que preferir e escolhe o idioma na hora de gerar. Cada versão é escrita de novo naquele idioma, não traduzida ao pé da letra."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "E se o currículo sair errado?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Se a geração falhar, o crédito volta para a sua conta automaticamente."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />

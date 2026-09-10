@@ -6,21 +6,17 @@
  * things that actually matter — a link somebody can send, and a back button
  * that works, including the one out of a form.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState, useRef } from 'react';
 
 import { ApiError, api, type ProfileOverview, type ResumeSummary } from './api/client';
-import { AboutMe } from './components/AboutMe';
 import { Crumbs } from './components/Crumbs';
 import { PageAside, type AsideStep } from './components/PageAside';
-import { Account } from './components/Account';
-import { Generate } from './components/Generate';
+import { AboutMe } from './components/AboutMe';
+import { ProfileSectionDialog } from './components/ProfileSectionDialog';
+import { Refer } from './components/Refer';
+import { Landing } from './components/Landing';
 import { Layout } from './components/Layout';
 import { Loading } from './components/Loading';
-import { ProfileSectionDialog } from './components/ProfileSectionDialog';
-import { Plans } from './components/Plans';
-import { Refer } from './components/Refer';
-import { Onboarding } from './components/Onboarding';
-import { Roadmap } from './components/Roadmap';
 import { ResetPassword, isResetPath, tokenFromHash } from './components/ResetPassword';
 import { SignInGate } from './components/SignInGate';
 import { useCheckout } from './hooks/useCheckout';
@@ -29,6 +25,9 @@ import { useGeneration } from './hooks/useGeneration';
 import { useSession } from './hooks/useSession';
 import type { EditableSection } from './api/client';
 import {
+  LANDING,
+  REGISTER,
+  SIGN_IN,
   definitionFor,
   go,
   migrateLegacyAddress,
@@ -38,6 +37,8 @@ import {
   type Section,
 } from './sections';
 import { I18nProvider, useT } from './i18n';
+import { flyerShown, markFlyerShown, markTourTaken, tourTaken } from './tour';
+import { Tour, TourLauncher } from './components/Tour';
 
 /**
  * The provider around everything, and the shell inside it.
@@ -47,6 +48,37 @@ import { I18nProvider, useT } from './i18n';
  * also means every test that renders `<App />` gets the words, which is the
  * only place they could sensibly come from.
  */
+
+/*
+ * The screens behind the sign-in, fetched when somebody reaches one.
+ *
+ * The front page is the first thing a stranger downloads and most of them will
+ * never see anything else -- so it should not arrive carrying the résumé
+ * editor, the checkout and the profile forms. Deferred, the first download is
+ * the page they are actually looking at.
+ *
+ * Not the shell itself: the sidebar and the top bar are the frame around every
+ * one of these, and splitting the frame would show somebody who *is* signed in
+ * a blank page while it loads. What is split is what goes inside it.
+ *
+ * And not the profile either, nor the editor that opens over it. It is the
+ * page a signed-in visitor lands on, so deferring it trades their first paint
+ * for eighteen kilobytes of somebody else's -- and a lazy dialog under one
+ * shared boundary blanks the page behind it while it arrives, which is worse
+ * to look at than the download it saved.
+ */
+const Account = lazy(() => import('./components/Account').then((module) => ({ default: module.Account })));
+const Generate = lazy(() => import('./components/Generate').then((module) => ({ default: module.Generate })));
+const Plans = lazy(() => import('./components/Plans').then((module) => ({ default: module.Plans })));
+const Roadmap = lazy(() => import('./components/Roadmap').then((module) => ({ default: module.Roadmap })));
+const Onboarding = lazy(() => import('./components/Onboarding').then((module) => ({ default: module.Onboarding })));
+const ReferralFlyer = lazy(() => import('./components/ReferralFlyer').then((module) => ({ default: module.ReferralFlyer })));
+
+/** What fills the frame while one of them is on its way. */
+function Pending() {
+  return <div className="page-skeleton" aria-hidden="true" />;
+}
+
 //: What the roadmap is for, beside it. Three steps and the rule they enforce.
 const ROADMAP_STEPS: AsideStep[] = [
   { title: 'roadmap.step.one', detail: 'roadmap.step.one.detail' },
@@ -100,6 +132,14 @@ function Shell() {
   //: Deliberately not read from the session: see the comment where it is set.
   const [justRegistered, setJustRegistered] = useState(false);
 
+  //: The walk around the application, and the advert that follows it. Both
+  //: start closed and are opened by the effect below, never by first render:
+  //: what decides them is remembered per browser and per visit, and reading
+  //: storage in a state initialiser makes that decision before it is known
+  //: whether anybody is signed in.
+  const [touring, setTouring] = useState(false);
+  const [flyer, setFlyer] = useState(false);
+
   // The hash is the source of truth, so the back button and a pasted link both
   // land where they should.
   useEffect(() => {
@@ -148,6 +188,7 @@ function Shell() {
   }, [refreshHistory, credits]);
 
   const generation = useGeneration(afterGeneration);
+  const { reset: resetGeneration } = generation;
   const checkout = useCheckout(credits.refresh);
   const { open } = generation;
   const signedIn = signedInNow;
@@ -163,6 +204,52 @@ function Shell() {
       });
     refreshHistory();
   }, [signedIn, refreshHistory]);
+
+  /*
+   * Whichever of the two layers is owed: the walk on a first visit, the flyer
+   * on every one after it.
+   *
+   * Never both. They are stacked over the same page and the walk is the more
+   * useful of the two, so a first visit ends with the application explained
+   * and no advert — and the advert is marked shown so the *next* visit is the
+   * first one that gets it, which is what "after that, every time" means.
+   *
+   * Remembered in the browser rather than on the account: this is a browser's
+   * memory of a browser's experience, exactly like the collapsed sidebar, and
+   * putting it on the server would mean a migration to store the fact that
+   * somebody watched a slideshow.
+   */
+  useEffect(() => {
+    if (!signedIn || justRegistered) return;
+
+    if (!tourTaken()) {
+      setTouring(true);
+      markFlyerShown();
+
+      return;
+    }
+
+    if (!flyerShown()) {
+      markFlyerShown();
+      setFlyer(true);
+    }
+  }, [signedIn, justRegistered]);
+
+  const endTour = useCallback(() => {
+    markTourTaken();
+    setTouring(false);
+  }, []);
+
+  //: Going somewhere, the way the sidebar goes there. Shared with the walk so
+  //: that its generator step lands on the layout picker and not on whatever
+  //: résumé was last left open — see `onNavigate` on the layout.
+  const visit = useCallback(
+    (next: Section) => {
+      if (next === 'generate') generation.reset();
+      navigate(next);
+    },
+    [generation, navigate],
+  );
 
   // A skill the reading found missing goes on the roadmap, unlearned. That is
   // the honest place for it: the roadmap is a plan and is never given to the
@@ -204,6 +291,51 @@ function Shell() {
    * before the address knows about it, and the second writes the id in. They
    * cannot chase each other: each stops as soon as the two names match.
    */
+  /**
+   * Nothing one account can see survives a change of account.
+   *
+   * Signing out and back in happens in one tab, with no reload, so React state
+   * is the one thing that can carry a document across that boundary — and it
+   * did: a résumé opened by the previous account stayed in memory, the effect
+   * below saw a résumé the address did not name, and wrote its id into the URL
+   * of the account that had just finished onboarding. The server refuses that
+   * id to the new account, but by then it is on screen, which is the whole
+   * problem: on a shared machine that is somebody else's document.
+   *
+   * Cleared by identity rather than by "signed out": signing out and in as the
+   * same person is not a change of account, and clearing on a refresh of the
+   * same session would throw away work for nothing.
+   */
+  const account = session.authenticated ? session.email : null;
+  //: `undefined` until the session has actually answered. "Nobody" and "not
+  //: known yet" are both `null` in `account`, and telling them apart is the
+  //: whole of the guard below.
+  const lastAccount = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    // Not while the session is still on its way. On a cold load of
+    // `/generate/<id>` the résumé is fetched from the address bar before the
+    // session answers, so treating that answer as a change of account wiped a
+    // document that had just been opened — the page fell back to the layout
+    // picker, and only sometimes, because it was a race.
+    if (session.loading) return;
+
+    // The first answer is not a change either: it is this session's account
+    // being learned for the first time.
+    if (lastAccount.current === undefined) {
+      lastAccount.current = account;
+
+      return;
+    }
+
+    if (lastAccount.current === account) return;
+
+    lastAccount.current = account;
+    resetGeneration();
+    setHistory([]);
+    setProfile(null);
+  }, [account, session.loading, resetGeneration]);
+
   const { section, mode, target, detail } = route;
   const shown = generation.resume?.id;
 
@@ -239,9 +371,26 @@ function Shell() {
   }
 
   if (!signedIn) {
+    const path = window.location.pathname;
+
+    // The front page, for somebody who does not have an account yet. It used to
+    // be the sign-in form, which is the right screen for whoever already knows
+    // what this is and the wrong one for everybody else: a password field is a
+    // door with no sign on it. Every other address still asks to sign in, so a
+    // deep link into the application is answered with the door and not with
+    // marketing.
+    if (path === LANDING) {
+      return <Landing onSignIn={() => go(SIGN_IN)} onRegister={() => go(REGISTER)} />;
+    }
+
     return (
       <SignInGate
         providers={session.providers}
+        // `/register` opens on the sign-up door rather than the sign-in one, so
+        // the button that said "create an account" leads to a form for creating
+        // one and not to a password field nobody has a password for yet.
+        initial={path === REGISTER ? 'up' : 'in'}
+        onBack={() => go(LANDING)}
         onSignedIn={(created) => {
           // Only a brand new account meets the opening questions. This used to
           // key off `session.needsOnboarding`, and that was wrong in the way
@@ -265,6 +414,7 @@ function Shell() {
   // hash, so it never appears in the navigation.
   if (justRegistered || window.location.pathname === '/onboarding') {
     return (
+      <Suspense fallback={<Pending />}>
       <Onboarding
         onDone={() => {
           // The address has to go first: refreshing while it still says
@@ -277,12 +427,14 @@ function Shell() {
           reloadProfile();
         }}
       />
+      </Suspense>
     );
   }
 
   const definition = definitionFor(section);
 
   return (
+    <>
     <Layout
       section={section}
       title={t(definition.title)}
@@ -292,17 +444,15 @@ function Shell() {
       onBuy={() => navigate('plans')}
       signedInAs={session.authenticated ? session.email : null}
       onSignOut={() => void session.signOut()}
-      onNavigate={(next) => {
-        // Pressing "Gerar currículo" starts a generation, so it lands on the
-        // first screen of one. Without this it lands wherever the last one was
-        // left — usually on a finished résumé, which is the one thing somebody
-        // pressing "generate" is not asking for. Only from the sidebar:
-        // `openResume` navigates here too, and it is loading exactly the state
-        // this would throw away.
-        if (next === 'generate') generation.reset();
-        navigate(next);
-      }}
+      // Pressing "Gerar currículo" starts a generation, so it lands on the
+      // first screen of one. Without that it lands wherever the last one was
+      // left — usually on a finished résumé, which is the one thing somebody
+      // pressing "generate" is not asking for. Only from the sidebar:
+      // `openResume` navigates here too, and it is loading exactly the state
+      // this would throw away. See `visit`.
+      onNavigate={visit}
     >
+      <Suspense fallback={<Pending />}>
           {/* A trail instead of a title and a blurb. The sidebar item is
               already lit; the sentence under the title said what it said.
               Sections that draw their own — "Sobre mim", where the person's
@@ -405,6 +555,7 @@ function Shell() {
             generation={generation}
             history={history}
             onOpenResume={openResume}
+            onLeaveResume={() => navigate('generate')}
             compilerAvailable={profile?.compiler_available ?? false}
             linkImportAvailable={profile?.link_import_available ?? false}
             onAddToRoadmap={profile ? addToRoadmap : undefined}
@@ -416,6 +567,27 @@ function Shell() {
             onBuy={() => navigate('plans')}
           />
         )}
+      </Suspense>
     </Layout>
+
+    {touring && <Tour onGo={visit} onClose={endTour} />}
+
+    {/* Outside the layout, not inside it: the page is rebuilt on every
+        navigation — see the key on `main` — and a walk that moves between
+        sections would be unmounted by its own first step. */}
+    {!touring && <TourLauncher onOpen={() => setTouring(true)} />}
+
+    {flyer && (
+      <Suspense fallback={null}>
+        <ReferralFlyer
+          onOpenReferrals={() => {
+            setFlyer(false);
+            navigate('refer');
+          }}
+          onClose={() => setFlyer(false)}
+        />
+      </Suspense>
+    )}
+    </>
   );
 }

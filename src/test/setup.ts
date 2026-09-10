@@ -17,6 +17,14 @@ afterEach(() => {
  */
 beforeEach(() => {
   window.localStorage.setItem('locale', 'pt');
+  // The guided walk opens over the application on a browser that has never
+  // seen it, which every test browser is. Pinned shut here for the same
+  // reason the language is pinned: it is a first-visit behaviour, and almost
+  // no test in this suite is about a first visit. `Tour.test.tsx` clears it.
+  window.localStorage.setItem('tour-taken', 'yes');
+  // And the advert that follows it, for the same reason: it opens over the
+  // application once per visit, and every test render is a fresh visit.
+  window.sessionStorage.setItem('flyer-shown', 'yes');
   window.document.documentElement.removeAttribute('data-theme');
   window.localStorage.removeItem('theme');
 });

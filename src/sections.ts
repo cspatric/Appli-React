@@ -148,6 +148,11 @@ export const SECTIONS: SectionDefinition[] = [
     // Out of the sidebar on purpose: the moment plans matter is the moment
     // somebody looks at the balance, and the balance is in the top bar.
     hidden: true,
+    // Its own, because the trail changes inside the section: the catalogue is
+    // one crumb and a checkout is two, and only the second one has anywhere to
+    // go back to. The shell cannot know that -- the same reason `generate`
+    // draws its own.
+    ownsHeading: true,
   },
   {
     id: 'account',
@@ -206,6 +211,22 @@ function editableTarget(
   return allowed.find((section) => section === value);
 }
 
+/**
+ * The addresses that are places but not sections.
+ *
+ * The section table is the navigation, and none of these is in it: the landing
+ * page is what somebody sees before they have an account, the two doors are
+ * reached from it, and the opening questions are reached by being new. They are
+ * listed so that `migrateLegacyAddress` and the canonicaliser leave them alone
+ * rather than resolving them to the profile.
+ */
+export const LANDING = '/';
+export const SIGN_IN = '/login';
+export const REGISTER = '/register';
+export const ONBOARDING = '/onboarding';
+
+export const STANDALONE = [LANDING, SIGN_IN, REGISTER, ONBOARDING] as const;
+
 /** Where the reset screen lives. Repeated from `ResetPassword` on purpose: this
  *  module must not import a component to rewrite one address. */
 const RESET_PATH = '/reset-password';
@@ -244,8 +265,8 @@ export function migrateLegacyAddress(): void {
 
   // Not a section, and never was one: the opening questions are reached by
   // being new, not by navigating, so the table has no entry to look up.
-  if (path === '/onboarding') {
-    replace('/onboarding');
+  if (path === ONBOARDING) {
+    replace(ONBOARDING);
 
     return;
   }
@@ -260,7 +281,13 @@ export function routeFromPath(path: string): Route {
   const wanted = (id && RENAMED[id]) ?? id;
   const found = SECTIONS.find((section) => section.id === wanted);
 
-  if (!found) return DEFAULT_ROUTE;
+  // A fresh object, never the shared constant. Two different addresses that
+  // both fall back here -- `/` and `/login`, say -- would otherwise hand the
+  // router the identical object twice, React would see no state change by
+  // `Object.is`, and the screen would not follow the address. Which is exactly
+  // what happened: the front page's "sign in" button changed the URL and
+  // nothing else.
+  if (!found) return { ...DEFAULT_ROUTE };
 
   const blocks = found.editBlocks ?? [];
 
