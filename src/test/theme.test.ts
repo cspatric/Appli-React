@@ -24,8 +24,11 @@
  * stylesheet and resolves no custom property, so there is nothing to assert
  * against a DOM here; the file itself is the artefact that has to be right.
  */
+import { act, renderHook } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { useTheme } from '../hooks/useTheme';
 
 // Read from disk rather than imported: `css: false` in the vitest config means
 // a `?raw` import of a stylesheet resolves to an empty string. The path is
@@ -96,5 +99,63 @@ describe('the fills a field is drawn on', () => {
 
     expect(focus).toBeTruthy();
     expect(focus![1]).not.toMatch(/#fff|white/i);
+  });
+});
+
+
+describe('the colour iOS paints its own bars with', () => {
+  beforeEach(() => {
+    document.head.querySelectorAll('meta[name="theme-color"]').forEach((one) => one.remove());
+    const start = document.createElement('meta');
+    start.name = 'theme-color';
+    start.content = '#ffffff';
+    document.head.appendChild(start);
+
+    try {
+      window.localStorage.removeItem('theme');
+    } catch {
+      // A browser that refuses storage is not what this is about.
+    }
+  });
+
+  const colour = () =>
+    document.head.querySelector('meta[name="theme-color"]')?.getAttribute('content');
+
+  it('follows the theme when it is switched', () => {
+    const { result } = renderHook(() => useTheme());
+
+    act(() => result.current.set('dark'));
+    expect(colour()).toBe('#0a0a0b');
+
+    act(() => result.current.set('light'));
+    expect(colour()).toBe('#ffffff');
+  });
+
+  it('by replacing the tag rather than editing it', () => {
+    // The reason this is asserted at all: Safari reads `theme-color` when the
+    // tag appears and ignores a change to the `content` of one it has already
+    // read. `setAttribute` left the status bar and the toolbar on the colour
+    // they had at load -- a dark page between two white bars until a reload.
+    // Replacing the element is a tag appearing, which Safari does read.
+    const before = document.head.querySelector('meta[name="theme-color"]');
+    const { result } = renderHook(() => useTheme());
+
+    act(() => result.current.set('dark'));
+
+    const after = document.head.querySelector('meta[name="theme-color"]');
+    expect(after).not.toBe(before);
+    expect(after).toBeTruthy();
+  });
+
+  it('and leaves exactly one of them behind', () => {
+    // Two without a `media` attribute and the first wins, which would pin the
+    // colour to whichever was there first and undo the whole thing.
+    const { result } = renderHook(() => useTheme());
+
+    act(() => result.current.set('dark'));
+    act(() => result.current.set('light'));
+    act(() => result.current.set('dark'));
+
+    expect(document.head.querySelectorAll('meta[name="theme-color"]')).toHaveLength(1);
   });
 });

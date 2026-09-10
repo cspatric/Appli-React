@@ -21,6 +21,32 @@ export type Theme = 'light' | 'dark' | 'system';
 
 const KEY = 'theme';
 
+/**
+ * The colour iOS paints its own bars with, above and below the page.
+ *
+ * The element is replaced rather than updated, and that is the whole point of
+ * this function existing. Safari reads `theme-color` when the tag appears and
+ * does not re-read it when the `content` of a tag it has already seen changes
+ * — so `setAttribute` left the status bar and the toolbar on the colour they
+ * had at load. Toggling to dark gave a black page between two white bars, and
+ * only a reload put them right, which is exactly what it looked like: a page
+ * that had changed theme and a browser that had not been told.
+ *
+ * Removing the tag and appending a new one is a tag appearing, which Safari
+ * does read. Chrome and Firefox are happy either way.
+ */
+function paintTheChrome(colour: string): void {
+  const fresh = document.createElement('meta');
+  fresh.name = 'theme-color';
+  fresh.content = colour;
+
+  // Every one of them: the document ships with one, and a previous call left
+  // one behind. Two tags without `media` and the first wins, which would pin
+  // the colour to whatever was there first.
+  document.head.querySelectorAll('meta[name="theme-color"]').forEach((old) => old.remove());
+  document.head.appendChild(fresh);
+}
+
 function stored(): Theme {
   try {
     const found = window.localStorage.getItem(KEY);
@@ -65,18 +91,15 @@ export function useTheme(): ThemeChoice {
     if (theme === 'system') root.removeAttribute('data-theme');
     else root.setAttribute('data-theme', theme);
 
-    // `data-boot` and the strip above the page are both set in `index.html`,
-    // before this bundle exists, from the same stored key. Kept in step here
-    // so a toggle changes the browser's own chrome too, rather than leaving a
-    // white bar over a dark page until the next reload.
+    // `data-boot` and the strip above the page are both set by
+    // `theme-boot.js`, before this bundle exists, from the same stored key.
+    // Kept in step here so a toggle changes the browser's own chrome too.
     const dark = theme === 'dark' || (theme === 'system' && systemDark);
 
     if (dark) root.setAttribute('data-boot', 'dark');
     else root.removeAttribute('data-boot');
 
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', dark ? '#0a0a0b' : '#ffffff');
+    paintTheChrome(dark ? '#0a0a0b' : '#ffffff');
 
     try {
       if (theme === 'system') window.localStorage.removeItem(KEY);
