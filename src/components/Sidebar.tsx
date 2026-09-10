@@ -14,6 +14,7 @@
  * where it is visible on every screen and on every width. What is left at the
  * foot is who is signed in, which is also the way to the account.
  */
+import { Wordmark } from './Wordmark';
 import { useEffect, useRef } from 'react';
 
 import type { Section } from '../sections';
@@ -98,7 +99,7 @@ export function Sidebar({
           <span className="brand-mark">
             <LogoIcon />
           </span>
-          <span className="brand-name">Appli</span>
+          <Wordmark className="nav-label" />
           <button type="button" className="icon drawer-close" aria-label={t('nav.closeMenu')} onClick={onClose}>
             ×
           </button>
@@ -109,6 +110,10 @@ export function Sidebar({
             <button
               key={id}
               type="button"
+              // What the walk points at. The nav item and not the page: the
+              // page is what the person is reading while the step is open, and
+              // a ring around the whole of it highlights nothing.
+              data-tour={`nav-${id}`}
               onClick={() => onNavigate(id)}
               aria-current={current === id ? 'page' : undefined}
             >

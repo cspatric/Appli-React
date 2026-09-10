@@ -124,7 +124,7 @@ export function TemplatePicker({
 
 
   return (
-    <section className="card glass">
+    <section className="card glass" data-tour="templates">
       <div className="card-head">
         <h2>{t('generate.chooseModel')}</h2>
       </div>

@@ -57,7 +57,7 @@ export function TopBar({
 
       <div className="topbar-right">
         {credits !== null && (
-          <span className="credit-group">
+          <span className="credit-group" data-tour="credits">
             {/* The plus and the count go to the same page. Two affordances for
                 one destination, because they answer different thoughts: "I want
                 more" and "how many do I have left". */}
