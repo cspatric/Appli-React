@@ -1,17 +1,25 @@
 /**
  * The popup: a glass pane over the page it belongs to.
  *
- * Not a `<dialog>`: this needs Escape, a focus trap and a guard against
- * closing on top of unsaved work, and the native element gives the first two
- * while making the third — and the styling of the backdrop — harder than
- * writing the twenty lines here.
+ * Not a `<dialog>`: this needs Escape, a focus trap and the chance to finish
+ * what is open before it goes, and the native element gives the first two while
+ * making the rest — and the styling of the backdrop — harder than writing the
+ * twenty lines here.
+ *
+ * **Closing saves rather than asking.** It used to stop on the way out with
+ * "this block has unsaved changes", a keep-editing button and a discard one,
+ * which is a question with an obvious answer: nobody types into a form in order
+ * to throw it away. So the popup commits instead. `onBeforeClose` is the block
+ * saying how, and it can refuse — a save the server rejected returns false and
+ * the popup stays open with the reason on it, because closing over a failure
+ * would lose the work more quietly than the prompt ever did.
  *
  * The page behind stays visible on purpose. What is being edited is a block of
  * the profile, and the rest of the profile is the context for it. It does not
  * move, though: the popup is centred and fixed, and scrolling happens inside
  * it -- see `.modal-body`.
  */
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useT } from '../i18n';
 
@@ -20,8 +28,13 @@ interface Props {
   label: string;
   /** A shape for the pane. `modal-sheet` sizes it to a page of A4. */
   className?: string;
-  /** With unsaved changes, closing asks first rather than throwing them away. */
-  dirty?: boolean;
+  /**
+   * Run on the way out, before `onClose`. Return false to stay open.
+   *
+   * This is where a block saves itself. Returning false is for the case that
+   * has to keep somebody's work on screen: a save the server refused.
+   */
+  onBeforeClose?: () => boolean | Promise<boolean>;
   onClose: () => void;
   children: ReactNode;
 }
@@ -29,16 +42,35 @@ interface Props {
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ label, className = '', dirty = false, onClose, children }: Props) {
+export function Modal({ label, className = '', onBeforeClose, onClose, children }: Props) {
   const t = useT();
   const panel = useRef<HTMLDivElement>(null);
-  const [asking, setAsking] = useState(false);
-  const guardId = useId();
+  //: A close already under way. Escape twice, or a press on the backdrop while
+  //: the save is in flight, would otherwise send the block twice.
+  const [leaving, setLeaving] = useState(false);
 
   const attemptClose = useCallback(() => {
-    if (dirty) setAsking(true);
-    else onClose();
-  }, [dirty, onClose]);
+    if (leaving) return;
+
+    if (!onBeforeClose) {
+      onClose();
+
+      return;
+    }
+
+    setLeaving(true);
+
+    void Promise.resolve(onBeforeClose())
+      .then((done) => {
+        if (done) onClose();
+        else setLeaving(false);
+      })
+      .catch(() => {
+        // The block reports its own failure -- it owns the form the message
+        // belongs on. What this has to do is not close over it.
+        setLeaving(false);
+      });
+  }, [leaving, onBeforeClose, onClose]);
 
   // Focus goes into the popup and comes back to whatever opened it, so the
   // keyboard does not end up on the page underneath.
@@ -95,11 +127,18 @@ export function Modal({ label, className = '', dirty = false, onClose, children 
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        aria-describedby={asking ? guardId : undefined}
         ref={panel}
         tabIndex={-1}
       >
-        <button type="button" className="icon modal-close" aria-label={t('common.close')} onClick={attemptClose}>
+        {/* The glyph and nothing else: no panel, no border, no fill. It sits on
+            the form's own surface, and a button drawn around a multiplication
+            sign was one more box on a screen already made of them. */}
+        <button
+          type="button"
+          className="modal-close"
+          aria-label={t('common.close')}
+          onClick={attemptClose}
+        >
           ×
         </button>
 
@@ -110,18 +149,6 @@ export function Modal({ label, className = '', dirty = false, onClose, children 
             window. The pane is fixed and centred now, capped at the height of
             the viewport, and the form travels inside this box. */}
         <div className="modal-body">{children}</div>
-
-        {asking && (
-          <div className="modal-guard" id={guardId}>
-            <span>{t('popup.unsaved')}</span>
-            <button type="button" className="ghost small" onClick={() => setAsking(false)}>
-              {t('popup.keepEditing')}
-            </button>
-            <button type="button" className="primary small" onClick={onClose}>
-              {t('popup.discardAndLeave')}
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

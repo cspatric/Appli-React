@@ -107,9 +107,6 @@ extend({
     'paste.tryAnother': 'Tentar outro link',
     'paste.tooShort': 'Cole pelo menos {count} caracteres para eu ler.',
     'paste.why': 'O que o servidor disse',
-    'popup.unsaved': 'Há alterações não salvas neste bloco.',
-    'popup.keepEditing': 'Continuar editando',
-    'popup.discardAndLeave': 'Descartar e sair',
 
     // --- The roadmap ------------------------------------------------------
     'roadmap.where': 'Onde estou',
@@ -619,9 +616,6 @@ extend({
     'paste.tryAnother': 'Try another link',
     'paste.tooShort': 'Paste at least {count} characters for me to read.',
     'paste.why': 'What the server said',
-    'popup.unsaved': 'This block has unsaved changes.',
-    'popup.keepEditing': 'Keep editing',
-    'popup.discardAndLeave': 'Discard and leave',
 
     'roadmap.where': 'Where I am',
     'roadmap.how': 'What this is for',
@@ -1124,9 +1118,6 @@ extend({
     'paste.tryAnother': 'Probar otro enlace',
     'paste.tooShort': 'Pega al menos {count} caracteres para que pueda leerla.',
     'paste.why': 'Lo que dijo el servidor',
-    'popup.unsaved': 'Hay cambios sin guardar en este bloque.',
-    'popup.keepEditing': 'Seguir editando',
-    'popup.discardAndLeave': 'Descartar y salir',
 
     'roadmap.where': 'Dónde estoy',
     'roadmap.how': 'Para qué sirve',

@@ -9,6 +9,12 @@
  *
  * `dirty` exists so the save button can be honest about whether there is
  * anything to save.
+ *
+ * `save` answers whether it worked. It used to return nothing and record the
+ * outcome in `state`, which was enough while the only caller was a button that
+ * stays on screen either way. Closing the popup saves too now, and that caller
+ * has to know: a refused save has to keep the form open rather than take the
+ * work down with it.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -22,7 +28,17 @@ export interface Editor<T> {
   state: SaveState;
   error: string | null;
   set: (next: T) => void;
-  save: () => Promise<void>;
+  /** Sends the draft. Resolves true when the server took it. */
+  save: () => Promise<boolean>;
+  /**
+   * What the popup calls on its way out: save if there is anything to save.
+   *
+   * Separate from `save` because the two answer different questions. `save` is
+   * a button being pressed, and pressing it with nothing to send should still
+   * be a request if somebody asks for one. This is "finish up", and finishing
+   * up an untouched form is not a write -- it resolves true and sends nothing.
+   */
+  commit: () => Promise<boolean>;
   reset: () => void;
 }
 
@@ -67,11 +83,17 @@ export function useProfileEditor<T>(
       setState('saved');
       onSaved();
       setTimeout(() => setState((current) => (current === 'saved' ? 'idle' : current)), 2000);
+
+      return true;
     } catch (failure) {
       setState('error');
       setError(failure instanceof Error ? failure.message : 'Não consegui salvar.');
+
+      return false;
     }
   }, [section, toBody, draft, language, onSaved]);
 
-  return { draft, dirty, state, error, set, save, reset };
+  const commit = useCallback(async () => (dirty ? save() : true), [dirty, save]);
+
+  return { draft, dirty, state, error, set, save, commit, reset };
 }

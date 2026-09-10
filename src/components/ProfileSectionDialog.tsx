@@ -8,6 +8,11 @@
  * A save closes the popup: the request replaces the block whole and the page
  * behind re-reads it, so staying open would mean looking at a form whose job is
  * done. A failed save keeps it open, with the reason the server gave.
+ *
+ * And closing saves. Every one of these hands the popup `editor.commit`, which
+ * sends the draft when there is one and answers whether it landed -- so the
+ * close button, Escape and a press on the backdrop all finish the edit rather
+ * than asking whether it should be thrown away.
  */
 import { useCallback } from 'react';
 
@@ -53,7 +58,7 @@ function HeaderDialog({ profile, language, onSaved, onClose }: Omit<Props, 'targ
   );
 
   return (
-    <Modal label={t(SECTION_TITLES.header)} dirty={editor.dirty} onClose={onClose}>
+    <Modal label={t(SECTION_TITLES.header)} onBeforeClose={editor.commit} onClose={onClose}>
       <HeaderEditor editor={editor} />
     </Modal>
   );
@@ -66,7 +71,7 @@ function EntriesDialog({ target, profile, language, onSaved, onClose }: Props & 
   );
 
   return (
-    <Modal label={t(SECTION_TITLES[target])} dirty={editor.dirty} onClose={onClose}>
+    <Modal label={t(SECTION_TITLES[target])} onBeforeClose={editor.commit} onClose={onClose}>
       <EntryEditor labels={LABELS[target]} editor={editor} />
     </Modal>
   );
@@ -79,7 +84,7 @@ function ProjectsDialog({ profile, language, onSaved, onClose }: Omit<Props, 'ta
   );
 
   return (
-    <Modal label={t(SECTION_TITLES.projects)} dirty={editor.dirty} onClose={onClose}>
+    <Modal label={t(SECTION_TITLES.projects)} onBeforeClose={editor.commit} onClose={onClose}>
       <ProjectEditor editor={editor} />
     </Modal>
   );
@@ -96,7 +101,7 @@ function SkillsDialog({ profile, language, onSaved, onClose }: Omit<Props, 'targ
   );
 
   return (
-    <Modal label={t(SECTION_TITLES.skills)} dirty={editor.dirty} onClose={onClose}>
+    <Modal label={t(SECTION_TITLES.skills)} onBeforeClose={editor.commit} onClose={onClose}>
       <SkillEditor editor={editor} />
     </Modal>
   );
@@ -109,7 +114,7 @@ function RoadmapDialog({ profile, language, onSaved, onClose }: Omit<Props, 'tar
   );
 
   return (
-    <Modal label={t(SECTION_TITLES.roadmap)} dirty={editor.dirty} onClose={onClose}>
+    <Modal label={t(SECTION_TITLES.roadmap)} onBeforeClose={editor.commit} onClose={onClose}>
       <RoadmapEditor editor={editor} />
     </Modal>
   );
@@ -122,7 +127,7 @@ function LanguagesDialog({ profile, language, onSaved, onClose }: Omit<Props, 't
   );
 
   return (
-    <Modal label={t(SECTION_TITLES.languages)} dirty={editor.dirty} onClose={onClose}>
+    <Modal label={t(SECTION_TITLES.languages)} onBeforeClose={editor.commit} onClose={onClose}>
       <LanguageEditor editor={editor} />
     </Modal>
   );

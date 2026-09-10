@@ -511,8 +511,13 @@ describe('the popup over a block', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('asks before throwing away an edit', async () => {
+  it('saves the edit on the way out rather than asking about it', async () => {
+    // It used to stop here with "unsaved changes", a keep-editing button and a
+    // discard one. That is a question with an obvious answer -- nobody types
+    // into a form in order to throw it away -- so closing commits instead.
     withApi();
+    const save = vi.spyOn(api, 'saveProfileSection')
+      .mockResolvedValue({ section: 'experience', saved: 1 });
     const user = userEvent.setup();
 
     render(<App />);
@@ -520,15 +525,26 @@ describe('the popup over a block', () => {
     await user.type(dialog.getByDisplayValue('Back-End Engineer'), '!');
     await user.keyboard('{Escape}');
 
-    expect(screen.getByText(/alterações não salvas/)).toBeInTheDocument();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(save).toHaveBeenCalled();
+  });
 
-    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
-    expect(screen.getByDisplayValue('Back-End Engineer!')).toBeInTheDocument();
+  it('and stays open when that save is refused', async () => {
+    // The one case that must not close: shutting the popup over a failed save
+    // loses the work more quietly than the prompt this replaced ever did.
+    withApi();
+    vi.spyOn(api, 'saveProfileSection')
+      .mockRejectedValue(new ApiError(422, 'title: Field required'));
+    const user = userEvent.setup();
 
+    render(<App />);
+    const dialog = await openBlock(user, 'minhas experiências');
+    await user.type(dialog.getByDisplayValue('Back-End Engineer'), '!');
     await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('button', { name: 'Descartar e sair' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    expect(await screen.findByText(/Field required/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Back-End Engineer!')).toBeInTheDocument();
   });
 
   it('closes with nothing to ask about when the edit was saved', async () => {
@@ -637,17 +653,18 @@ describe('editing the profile', () => {
     await waitFor(() => expect(reload.mock.calls.length).toBeGreaterThan(before));
   });
 
-  it('offers to discard an edit without leaving the popup', async () => {
+  it('has no discard button, because closing now saves', async () => {
     withApi();
     const user = userEvent.setup();
 
     render(<App />);
     const dialog = await openBlock(user, 'minhas experiências');
     await user.type(dialog.getByDisplayValue('Back-End Engineer'), ' Sênior');
-    await user.click(dialog.getByRole('button', { name: 'Descartar' }));
 
-    expect(dialog.getByDisplayValue('Back-End Engineer')).toBeInTheDocument();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: 'Descartar' })).not.toBeInTheDocument();
+    // Nor the words that went with it: there is no state left where somebody
+    // needs telling their typing has not been written down yet.
+    expect(screen.queryByText(/não salvas|sin guardar|unsaved/i)).not.toBeInTheDocument();
   });
 
   it('says so when a save fails, and keeps the edit', async () => {

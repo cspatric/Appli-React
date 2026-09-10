@@ -36,7 +36,12 @@ export function PastePosting({ reason, onPasted, onClose }: Props) {
   const short = text.trim().length < MIN_POSTING_LENGTH;
 
   return (
-    <Modal label={t('paste.title')} dirty={text.trim().length > 0} onClose={onClose}>
+    // No `onBeforeClose`: there is nothing here to save. What this box holds is
+    // a posting on its way to being read, and reading one is a model call the
+    // person has not asked for yet -- doing it because they closed the box
+    // would spend a rate limit on a decision they did not make. So closing
+    // closes, and the text goes with it.
+    <Modal label={t('paste.title')} onClose={onClose}>
       <section className="card glass">
         <div className="card-head">
           <h2>{t('paste.title')}</h2>
