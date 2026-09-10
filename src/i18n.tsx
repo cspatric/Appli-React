@@ -35,6 +35,9 @@ import { KEY, LOCALES, TABLES, type Locale } from './dictionary';
 // promise the words are loaded — including in a test that renders a single
 // component without the application around it.
 import './strings';
+// The front page's words, in a file of their own: they change when the pitch
+// does, which is far more often and by different people than the rest.
+import './landing-strings';
 
 export { LOCALES, type Locale };
 
@@ -48,6 +51,65 @@ interface Bundle {
 
 const Context = createContext<Bundle | null>(null);
 
+/** The three, for checking a tag against. */
+const SPOKEN = new Set<string>(['pt', 'en', 'es']);
+
+/**
+ * Where the browser thinks it is, from the time zone.
+ *
+ * A last resort, used only when the language list said nothing useful. It is
+ * the one location signal available without asking permission for it, and it
+ * costs nothing: `America/Sao_Paulo` on a browser set to French is somebody in
+ * Brazil, and Portuguese is a better guess for them than the default.
+ *
+ * Region, never certainty. Somebody in Madrid reading in English has said so
+ * in their language list, and that is checked first.
+ */
+function whereabouts(): Locale | null {
+  let zone = '';
+
+  try {
+    zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+  } catch {
+    return null;
+  }
+
+  if (zone.startsWith('America/')) {
+    // The two Portuguese-speaking zones in the Americas are Brazil's, and
+    // Brazil has several. Everything else on this side is Spanish, except
+    // North America, which has no business being guessed at from a zone.
+    if (/Sao_Paulo|Bahia|Fortaleza|Recife|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Rio_Branco|Boa_Vista|Santarem|Maceio|Araguaina|Noronha|Eirunepe/.test(zone)) {
+      return 'pt';
+    }
+
+    if (/New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Toronto|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Detroit|Indiana|Kentucky/.test(zone)) {
+      return 'en';
+    }
+
+    return 'es';
+  }
+
+  if (zone === 'Atlantic/Azores' || zone === 'Atlantic/Madeira' || zone === 'Europe/Lisbon') return 'pt';
+  if (zone === 'Europe/Madrid' || zone === 'Atlantic/Canary' || zone === 'Africa/Ceuta') return 'es';
+  if (zone.startsWith('Africa/') && /Luanda|Maputo|Bissau|Sao_Tome|Praia/.test(zone)) return 'pt';
+
+  return null;
+}
+
+/**
+ * Which language this visitor gets, before they have said.
+ *
+ * In order, and the order is the point.
+ *
+ * 1. What they chose here before. An explicit choice outranks every guess, and
+ *    keeps outranking it on the next visit.
+ * 2. Their browser's language list, **in their order**. It used to read only
+ *    `navigator.language`, which is the first entry — so somebody whose list
+ *    is `[fr, es, en]` got Portuguese, the fallback, while their second choice
+ *    sat there unread.
+ * 3. Where the browser thinks it is. See `whereabouts`.
+ * 4. Portuguese, which is what this was written in.
+ */
 function chosen(): Locale {
   try {
     const found = window.localStorage.getItem(KEY);
@@ -56,9 +118,17 @@ function chosen(): Locale {
     // Nothing remembered is not an error; the browser's own language answers.
   }
 
-  const spoken = (window.navigator?.language ?? 'pt').slice(0, 2).toLowerCase();
+  const listed = window.navigator?.languages?.length
+    ? window.navigator.languages
+    : [window.navigator?.language ?? ''];
 
-  return spoken === 'en' || spoken === 'es' ? spoken : 'pt';
+  for (const tag of listed) {
+    const spoken = tag.slice(0, 2).toLowerCase();
+
+    if (SPOKEN.has(spoken)) return spoken as Locale;
+  }
+
+  return whereabouts() ?? 'pt';
 }
 
 function translate(locale: Locale, key: string, vars?: Record<string, string | number>): string {

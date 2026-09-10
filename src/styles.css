@@ -288,6 +288,15 @@ html {
      which takes the scrollbar away for as long as it is open. Nothing on this
      page is supposed to move when you press a button. */
   scrollbar-gutter: stable;
+
+  /* Every link in the landing bar and footer points at a section of the same
+     page. Jumping cuts the connection between the two: you press "Preços" and
+     the page is simply somewhere else. Scrolling keeps it. */
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
 
 body {
@@ -379,7 +388,6 @@ code {
   background: var(--accent-gradient);
   display: grid; place-items: center; color: #fff; flex: none;
 }
-.brand-name { font-weight: 680; font-size: 15px; letter-spacing: -.02em; }
 
 .nav { display: grid; gap: 3px; }
 .nav button {
@@ -449,7 +457,7 @@ code {
 
 @media (prefers-reduced-motion: reduce) {
   .shell, .sidebar, .nav button, .collapse-toggle, .owner-card,
-  .nav-label, .brand-name, .owner-body, .collapse-toggle svg { transition: none; }
+  .nav-label, .owner-body, .collapse-toggle svg { transition: none; }
 }
 
 /* The install offer is an offer, not navigation. At 74px it was a button
@@ -461,10 +469,9 @@ code {
    closing over it is already the animation. Coming back it would otherwise
    appear fully formed in a 74px gap and wait there for the column to catch up,
    so it is held transparent for a moment and brought up as the room arrives. */
-.nav-label, .brand-name, .owner-body { transition: opacity .18s ease .08s; }
+.nav-label, .owner-body { transition: opacity .18s ease .08s; }
 
 .shell.is-collapsed .nav-label,
-.shell.is-collapsed .brand-name,
 .shell.is-collapsed .owner-body {
   /* The visually-hidden pattern, not `display: none`. */
   position: absolute; width: 1px; height: 1px;
@@ -578,7 +585,18 @@ code {
      running together. It is a ring of the card's own colour, not white, so it
      works in both themes. */
   border: 4px solid var(--glass-strong);
-  background: var(--accent-wash); color: var(--accent);
+  /* Opaque, and composited rather than picked out of the palette.
+     `--accent-wash` is a 9% tint meant to sit on a card; this tile is lifted
+     44px up over the violet band, so the band came straight through it and the
+     drawn figure -- accent violet on a violet band -- all but disappeared.
+     Layering the wash over the card's own colour over the ground gives exactly
+     the colour the tile has anywhere else on that card, with nothing showing
+     through, and it stays right in both themes because all three are tokens. */
+  background:
+    linear-gradient(var(--accent-wash), var(--accent-wash)),
+    linear-gradient(var(--glass-strong), var(--glass-strong)),
+    var(--ground);
+  color: var(--accent);
   font-size: 26px; font-weight: 680;
   box-shadow: 0 4px 14px rgba(15, 23, 42, .14);
 }
@@ -722,33 +740,56 @@ code {
 .grid-table td:first-child { font-weight: 560; }
 .grid-table td:last-child, .grid-table th:last-child { width: 1%; white-space: nowrap; }
 
-.path { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; position: relative; }
-.path-step {
-  position: relative;
-  display: flex; align-items: center; gap: 14px;
-  padding: 12px 14px;
-  background: var(--surface-sunken);
-  border: 1px solid var(--pane-edge-soft);
-  border-radius: var(--radius-sm);
+/* --- The roadmap graph ---
+ *
+ * Nodes and edges rather than a numbered list. The edge means what the order
+ * means — this comes after that — and nothing more: see `RoadmapGraph`.
+ *
+ * Everything is drawn with `currentColor` and the theme tokens, so the graph
+ * follows the interface into the dark theme without a second palette.
+ */
+.roadmap-graph { width: 100%; overflow: hidden; }
+.roadmap-graph svg { display: block; max-width: 100%; }
+
+.graph-edge {
+  fill: none;
+  stroke: var(--pane-edge);
+  stroke-width: 2;
+  stroke-linecap: round;
+  /* Dashed until the step it leaves is done: the solid stretch is how far
+     somebody has actually got, readable at a glance without a legend. */
+  stroke-dasharray: 5 6;
 }
-/* The thread between the steps: a plan is a path, and a list of boxes is not. */
-.path-step:not(:last-child)::after {
-  content: '';
-  position: absolute; left: 31px; top: 100%;
-  width: 2px; height: 10px;
-  /* The one hairline that is allowed to be seen: it is the path. */
-  background: rgba(70, 40, 130, .14);
+.graph-edge.is-done { stroke: var(--accent); stroke-dasharray: none; }
+
+.graph-node circle {
+  fill: var(--surface-sunken);
+  stroke: var(--pane-edge);
+  stroke-width: 2;
 }
-.path-mark {
-  width: 26px; height: 26px; flex: none; border-radius: 50%;
-  display: grid; place-items: center;
-  font-size: 12px; font-weight: 680;
-  background: var(--glass-strong); border: 1px solid var(--pane-edge-soft); color: var(--ink-faint);
+/* The numeral inside the circle. Scoped to `.graph-mark` and not to every
+   `text` in the group: painting the whole group white for a finished step also
+   painted its label, which sits on the card and vanished. */
+.graph-mark {
+  fill: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 650;
 }
-.path-step.done .path-mark { background: var(--accent-gradient); border-color: transparent; color: #fff; }
-.path-body { flex: 1; min-width: 0; }
-.path-title { font-weight: 600; }
-.path-step:not(.done) .path-title { color: var(--ink-soft); }
+.graph-node.is-done circle { fill: var(--accent); stroke: var(--accent); }
+.graph-node.is-done .graph-mark { fill: #fff; }
+.graph-node.is-next circle { fill: var(--accent-wash); stroke: var(--accent); }
+.graph-node.is-next .graph-mark { fill: var(--accent-strong); }
+/* The ring around where somebody is now. Static: a pulse on a page somebody
+   reads for a minute is a page that never settles. */
+.graph-halo { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: .3; }
+
+.graph-label {
+  fill: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.graph-note { fill: var(--ink-faint); font-size: 11px; font-weight: 400; }
+
 
 /* --- The account --- */
 
@@ -800,32 +841,87 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
    the generator, the roadmap and the invite screen all use it. */
 .page-split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 .page-main { gap: 16px; }
-.generate-aside { align-content: start; gap: 14px; position: sticky; top: 16px; }
+/* Roomier than the cards it sits beside. This column is four numbered steps,
+   a frame and a footnote stacked in 300px, and at the gaps the rest of the
+   page uses they read as one block of small type with digits in it. */
+/* `display: grid`, and that word is the whole fix.
+ *
+ * This carried `gap: 18px` and `align-content: start` for a long time and
+ * neither did anything: `.card` is a plain block, and both properties are
+ * no-ops on one. So the spacing in this column was whatever margins the
+ * children happened to have, which for the video frame was none at all: it sat
+ * flush against the first step under it. Every attempt to widen the gap was
+ * setting a property the box could not read.
+ *
+ * Roomier than the cards it sits beside, now that it can be. This column is
+ * four numbered steps, a frame and a footnote stacked in 300px, and at the
+ * spacing the rest of the page uses they read as one block of small type with
+ * digits in it.
+ */
+.generate-aside {
+  display: grid; align-content: start; gap: 18px;
+  position: sticky; top: 16px;
+}
+/* The heading brings `.card-head`'s own bottom margin with it, which is now on
+   top of the grid's gap. Cancelled, so the gap is the only thing spacing this
+   column and there is one number to change. */
+.generate-aside > .card-head { margin-bottom: 0; }
 
 /* 16:9, so a real file and the empty frame occupy exactly the same space and
-   dropping the video in changes nothing about the layout. */
+   dropping the video in changes nothing about the layout.
+ *
+ * The margin is on top of the column's own gap and is deliberate. Everything
+ * else in this card is type, and type next to type at one spacing reads fine;
+ * a filled rectangle at that same spacing reads as touching the words above
+ * and below it. A block needs more air than a line does.
+ */
 .aside-video {
   width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-sm);
   background: var(--surface-sunken); border: 1px solid var(--pane-edge-soft);
   object-fit: cover;
+  /* On top of the column's gap. Everything else in this card is type, and type
+     next to type at one spacing reads fine; a filled rectangle at that same
+     spacing reads as touching the words above and below it. A block needs more
+     air than a line does. */
+  margin: 2px 0 6px;
 }
 .aside-video.is-empty {
-  display: grid; place-items: center; align-content: center; gap: 8px;
-  text-align: center; padding: 12px;
+  display: grid; place-items: center; align-content: center; gap: 12px;
+  text-align: center; padding: 18px;
+  font-size: 12.5px; line-height: 1.5;
 }
 .aside-play {
   display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%;
   background: var(--accent-wash); color: var(--accent);
 }
 
-.aside-steps { display: grid; gap: 12px; margin: 2px 0 0; padding: 0; list-style: none; }
-.aside-steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 13px; line-height: 1.45; }
+.aside-steps { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.aside-steps li {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px;
+  font-size: 13px; line-height: 1.55;
+}
+.aside-step-body { display: grid; gap: 3px; }
+/* The number is a circle on the first line of the text beside it, so it wants
+   the same optical top as the type rather than the same box top. */
+.aside-steps li > .aside-step-number { margin-top: 1px; }
+.aside-step-detail { line-height: 1.55; }
 .aside-step-number {
   display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
   background: var(--accent-wash); color: var(--accent);
   font-size: 11.5px; font-weight: 680;
 }
-.aside-note { font-size: 12px; border-top: 1px solid var(--pane-edge-soft); padding-top: 12px; margin: 0; }
+/* The same list appears in the help dialog, which is a plain card rather than
+   this grid, so the spacing above and below it is stated rather than inherited. */
+.card > .aside-steps { margin: 18px 0; }
+
+.aside-note { font-size: 12px; line-height: 1.55; border-top: 1px solid var(--pane-edge-soft); padding-top: 16px; margin: 0; }
+
+/* Where to write when the four steps above do not answer it. Its own line
+   rather than a footnote on the credit note: the two say unrelated things and
+   running them together makes the address look like a caveat about billing. */
+.help-support { margin: 12px 0 0; font-size: 12px; color: var(--ink-soft); }
+.help-support a { color: var(--accent); font-weight: 600; text-decoration: none; word-break: break-all; }
+.help-support a:hover { text-decoration: underline; }
 
 /* The one thing to do on this screen once a layout is picked. */
 
@@ -1027,8 +1123,13 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
   opacity: .62;
 }
 /* The one the reader is level with. The others stay legible but recede, so the
-   rail reads as a column with a current position rather than as a wall. */
-.rail-note.active { opacity: 1; background: var(--glass-strong); border-color: rgba(124, 58, 237, .28); }
+   rail reads as a column with a current position rather than as a wall.
+   Hovering one brings it up in exactly the same way: a note somebody has put
+   the pointer on is a note they are reading, and a receded card that stays
+   receded under the pointer reads as disabled. */
+.rail-note.active, .rail-note:hover {
+  opacity: 1; background: var(--glass-strong); border-color: rgba(124, 58, 237, .28);
+}
 .rail-note p { margin-top: 3px; }
 .rail-note .chips { margin-top: 7px; }
 .rail-section {
@@ -1038,8 +1139,11 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
 /* The arrow: a line out of the note back to the page, and a head on the end.
    Only drawn on the active one — six arrows at once point at nothing. */
 .rail-arrow { position: absolute; left: -24px; top: 16px; width: 24px; height: 1px; background: transparent; }
-.rail-note.active .rail-arrow { background: rgba(124, 58, 237, .45); }
-.rail-note.active .rail-arrow::before {
+/* And on the hovered one, which is the more useful half of this: the arrow is
+   what says *which part of the page* the note is about, and that is the
+   question somebody has when they stop on one. */
+.rail-note.active .rail-arrow, .rail-note:hover .rail-arrow { background: rgba(124, 58, 237, .45); }
+.rail-note.active .rail-arrow::before, .rail-note:hover .rail-arrow::before {
   content: ''; position: absolute; left: 0; top: -3px;
   border: 3.5px solid transparent; border-right-color: rgba(124, 58, 237, .7);
 }
@@ -1091,13 +1195,21 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
 /* --- The popup ---
  *
  * The page behind stays legible through the backdrop on purpose: what is being
- * edited is one block of the profile, and the rest of it is the context. */
+ * edited is one block of the profile, and the rest of it is the context.
+ *
+ * The pane is centred and does not move. It used to be anchored to the top of
+ * a scrolling layer, which was fine for a short form and wrong for every
+ * other one: a long editor made the layer taller than the window, so the
+ * popup slid up off the screen as somebody scrolled, taking the close button
+ * with it, and the page behind scrolled too. Now the layer never scrolls, the
+ * pane is capped at the height of the window, and the only thing that moves
+ * is the form inside `.modal-body`. */
 
 .modal-layer {
   position: fixed; inset: 0; z-index: 40;
-  display: grid; place-items: start center;
+  display: grid; place-items: center;
   padding: 44px 20px;
-  overflow-y: auto;
+  overflow: hidden;
   background: rgba(26, 26, 46, .14);
   -webkit-backdrop-filter: saturate(140%) blur(6px);
   backdrop-filter: saturate(140%) blur(6px);
@@ -1106,16 +1218,28 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
 
 .modal {
   position: relative;
+  display: flex; flex-direction: column;
   width: 100%; max-width: 780px;
+  /* The layer's own padding, so a full-height pane still shows the page at
+     its edges and never touches the top of the window. */
+  max-height: calc(100dvh - 88px);
   background: var(--pane-popup);
   -webkit-backdrop-filter: var(--blur-heavy);
   backdrop-filter: var(--blur-heavy);
   border: 1px solid var(--pane-edge);
   border-radius: var(--radius);
-  padding: 22px 24px;
+  /* On the body, not here: the padding has to scroll with the form, and the
+     rounded corners have to clip it. */
+  padding: 0;
+  overflow: hidden;
   animation: modal-in .2s cubic-bezier(.2, .8, .3, 1);
 }
 .modal:focus { outline: none; }
+
+.modal-body {
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 22px 24px;
+}
 
 /* The pane is the popup; the form inside it does not need a second one. */
 .modal .card {
@@ -1123,13 +1247,22 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .modal .card-head { padding-right: 40px; }
-.modal-close { position: absolute; top: 16px; right: 16px; }
+/* Fixed over a body that scrolls under it, so it carries its own surface: a
+   transparent chip with a form sliding beneath it reads as part of the form,
+   and the row tools inside these editors are × buttons too. */
+.modal-close {
+  position: absolute; top: 16px; right: 16px; z-index: 2;
+  background: var(--pane-menu); border-color: var(--pane-edge);
+  box-shadow: 0 2px 12px rgba(12, 10, 26, .16);
+}
 
+/* Outside the scrolling body, so the question about unsaved work is on screen
+   however far down the form somebody was. */
 .modal-guard {
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
-  margin-top: 16px; padding: 12px 14px;
-  background: var(--warn-wash); border: 1px solid rgba(245, 158, 11, .3);
-  border-radius: var(--radius-sm); font-size: 13px; color: #8a5a06;
+  flex: none; padding: 12px 24px;
+  background: var(--warn-wash); border-top: 1px solid rgba(245, 158, 11, .3);
+  font-size: 13px; color: #8a5a06;
 }
 .modal-guard span { flex: 1; min-width: 180px; font-weight: 560; }
 
@@ -1267,38 +1400,27 @@ button.small { padding: 7px 13px; font-size: 13px; }
 .viewer iframe { display: block; width: 100%; height: min(780px, 78vh); min-height: 320px; border: 0; }
 .viewer-empty { display: grid; place-items: center; height: 280px; color: var(--ink-faint); text-align: center; padding: 20px; }
 
-/* The template example: a page, on a surface that looks like a desk.
+/* The example page, and the pane that is only that page.
  *
- * Not `.viewer`, which wraps the real PDF and gives its iframe a fixed height.
- * This is an image of known proportions, so the height comes from the width and
- * there is never a letterbox around it.
- *
- * `max-height` is the constraint that matters: on a wide screen the sheet would
- * otherwise be taller than the modal and the footnote under it would be out of
- * reach. Capped, and `margin: auto` keeps it centred once the width stops
- * being what limits it. */
-.example-sheet {
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  padding: 12px;
-  display: grid;
-  place-items: center;
-  overflow: auto;
-}
-.example-sheet img {
-  display: block;
-  width: 100%;
-  max-width: 640px;
-  max-height: 70dvh;
-  height: auto;
-  margin: auto;
-  object-fit: contain;
-  /* The page is white in every layout, and the shadow is what makes it read as
-     a sheet of paper rather than as a hole in a dark interface. */
+ * A4 is 1 to the square root of two, so the width follows from the height the
+ * window can spare: the sheet is then as large as it can be without ever being
+ * cropped, and the pane is the shape of the thing inside it rather than the
+ * standard wide popup with a page drawn small in the middle of it. */
+.modal-sheet {
+  width: min(calc((100dvh - 88px) / 1.4142), 100%);
+  max-width: 820px;
+  padding: 0;
+  overflow: hidden;
+  /* White in every theme, because paper is. */
   background: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 14px rgba(15, 23, 42, .22);
 }
+.modal-sheet .modal-body { padding: 0; overflow: hidden; }
+.modal-sheet .modal-close {
+  background: rgba(26, 26, 46, .5); color: #fff; border-color: transparent;
+}
+.modal-sheet .modal-close:hover { background: rgba(26, 26, 46, .72); color: #fff; }
+
+.example-page { display: block; width: 100%; height: auto; }
 
 /* --- The record table ---
  *
@@ -1463,7 +1585,11 @@ button.small { padding: 7px 13px; font-size: 13px; }
    slide with them. Top left, so it sits on the form's own surface -- on the
    right it would land on the violet, where a themed icon button has no
    contrast to borrow. */
-.gate-theme { position: fixed; top: 16px; left: 16px; z-index: 2; }
+/* Under the way back, not beside it: both were pinned to the same 16/16
+   corner, and the back button — drawn later and a layer higher — sat on top
+   of this one, so the theme toggle on both signed-out screens could not be
+   seen or pressed. */
+.gate-theme { position: fixed; top: 58px; left: 16px; z-index: 2; }
 
 .gate-split {
   position: relative;
@@ -1579,7 +1705,9 @@ button.small { padding: 7px 13px; font-size: 13px; }
   .gate-split.registering .gate-form-panel,
   .gate-split.registering .gate-aside { transform: none; }
 
-  .gate-theme { top: 12px; right: 12px; }
+  /* `left: auto` because the base rule sets it: left *and* right on a fixed
+     box with no width is a box stretched between the two. */
+  .gate-theme { top: 12px; left: auto; right: 12px; }
 }
 
 /* Somebody who asked their system not to animate gets the swap without the
@@ -1594,10 +1722,15 @@ button.small { padding: 7px 13px; font-size: 13px; }
    because the steps hold forms rather than four fields. */
 /* --- Onboarding ---
  *
- * The one screen in the product built like a phone app, because that is what it
- * is: a short sequence of questions, one at a time, with a way forward and a way
- * out. A violet band at the top, a sheet lifted over its lower edge, and two
- * buttons at the bottom that never move.
+ * An app shell at every size: a violet band, the step scrolling between, and
+ * the ways out of it docked where they cannot be scrolled away from. What
+ * changes with the width is the direction -- down a phone, across a desktop --
+ * and that is the only thing the media queries below touch.
+ *
+ * The window itself never scrolls. That is the decision the rest follows from:
+ * a form that scrolls inside a frame can keep its progress bar, its heading
+ * and its buttons on the screen the whole way through a long step, and one
+ * that scrolls the page cannot.
  *
  * The band is full-bleed violet and nothing else in the application is. That is
  * the point of it -- this screen is the door rather than a room, and somebody
@@ -1605,16 +1738,27 @@ button.small { padding: 7px 13px; font-size: 13px; }
  */
 
 .onboarding-wrap {
-  display: grid; place-items: start center;
-  min-height: 100vh; min-height: 100dvh;
+  /* `stretch` down the block axis so the column is as tall as the window, and
+     a row that is a fraction of it rather than the implicit `auto`. Both are
+     needed: `stretch` only stretches an item to its grid area, and an `auto`
+     area is as tall as whatever is in it -- so with `auto` the column grows to
+     its content, stretches to match, and the docked bar ends up below the
+     bottom of the screen. */
+  display: grid; place-items: stretch center;
+  grid-template-rows: minmax(0, 1fr);
+  height: 100vh; height: 100dvh;
   background: var(--ground);
-  padding: 0 0 32px;
-  overflow-y: auto;
+  padding: 0;
+  overflow: hidden;
 }
 .onboarding {
   width: 100%; max-width: 560px;
-  display: grid; align-content: start;
-  padding: 0 18px;
+  height: 100%;
+  display: grid;
+  /* Band, then the step in what is left, then the bar. The middle row is the
+     only one that gives, which is what pins the other two. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 0 18px 18px;
 }
 
 .onboarding-band {
@@ -1648,15 +1792,53 @@ button.small { padding: 7px 13px; font-size: 13px; }
 }
 .band-skip:hover:not(:disabled) { background: rgba(255, 255, 255, .16); }
 
+/* The scrolling part, and the only one. Its padding is held in variables
+   because the sticky head has to cancel it exactly -- see `.onboarding-head`. */
 .onboarding-sheet {
+  --sheet-pad-x: 18px;
+  --sheet-pad-y: 18px;
   margin-top: -36px;
-  padding: 18px;
+  padding: var(--sheet-pad-y) var(--sheet-pad-x);
   background: var(--glass-strong);
   border: 1px solid var(--pane-edge);
   border-radius: var(--radius);
   box-shadow: 0 8px 30px rgba(15, 23, 42, .10);
-  display: grid; gap: 16px;
+  display: grid; gap: 16px; align-content: start;
+  overflow-y: auto;
 }
+
+/* Where you are and what is being asked, held at the top of the step while the
+ * fields move under it.
+ *
+ * Sticky rather than a separate non-scrolling row, because it should only pin
+ * when there is something to pin against: on a short step it sits with the
+ * fields and the whole block can be centred, and on a long one it stops at the
+ * top. A fixed row would do the first badly to make the second work.
+ *
+ * The background has to be opaque -- fields pass behind it. `--glass-strong`
+ * is semi-transparent by design, so it is composited over `--ground` with a
+ * flat gradient: the result is the colour the sheet already renders as, in
+ * either theme, and nothing shows through. The negative margins pull it out to
+ * the sheet's edges so the cover is full width, and `margin-bottom` cancels
+ * the sheet's own gap, which would otherwise be a transparent band under the
+ * heading for content to appear in.
+ */
+.onboarding-head {
+  position: sticky;
+  /* Offset by the padding the negative margin above cancels, not zero. Sticky
+     holds the *margin* box at `top`, so with `top: 0` a -18px top margin puts
+     the painted box 18px lower and leaves a strip of scrollport uncovered at
+     the very top -- a sliver of the field underneath, sliding about above the
+     progress bar. */
+  top: calc(-1 * var(--sheet-pad-y));
+  z-index: 1;
+  display: grid; gap: 12px;
+  margin: calc(-1 * var(--sheet-pad-y)) calc(-1 * var(--sheet-pad-x)) -16px;
+  padding: var(--sheet-pad-y) var(--sheet-pad-x) 16px;
+  background: linear-gradient(var(--glass-strong), var(--glass-strong)), var(--ground);
+}
+.onboarding-head h2 { margin: 0; font-size: 17px; line-height: 1.35; }
+.onboarding-head .faint { margin: -6px 0 2px; font-size: 13px; }
 
 .onboarding-meter { display: flex; align-items: center; gap: 12px; }
 .meter-track {
@@ -1670,9 +1852,7 @@ button.small { padding: 7px 13px; font-size: 13px; }
 }
 .meter-count { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 
-.onboarding-step { display: grid; gap: 12px; }
-.onboarding-step h2 { margin: 0; font-size: 17px; line-height: 1.35; }
-.onboarding-step .faint { margin: -6px 0 2px; font-size: 13px; }
+.onboarding-step { display: grid; gap: 12px; align-content: start; }
 .onboarding-step textarea { width: 100%; resize: vertical; }
 .onboarding-step .editor-row { margin-bottom: 4px; }
 
@@ -1693,6 +1873,10 @@ button.small { padding: 7px 13px; font-size: 13px; }
   outline: none;
 }
 .onboarding-sheet label { font-size: 13px; font-weight: 560; }
+
+/* Holds the two ways out of a step. It is a grid so the skip can centre
+   itself inside it exactly as it did when it was a child of the layout. */
+.onboarding-dock { display: grid; }
 
 .onboarding-skip {
   justify-self: center;
@@ -1716,17 +1900,137 @@ button.small { padding: 7px 13px; font-size: 13px; }
 .foot-next:disabled { opacity: .6; }
 
 @media (max-width: 560px) {
-  /* The two buttons stay in reach of a thumb while a long step scrolls behind
-     them. `env(safe-area-inset-bottom)` keeps them off the home indicator. */
-  .onboarding-wrap { padding-bottom: 0; }
-  .onboarding-foot {
-    position: sticky; bottom: 0;
-    margin: 0 -18px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+  /* All three controls dock to the bottom of the window as one bar, in reach
+     of a thumb. Skipping the step belongs with the other two: on its own it
+     was the one control that scrolled, and on a long step it left the screen
+     entirely. `env(safe-area-inset-bottom)` keeps the bar off the home
+     indicator, and the background is opaque because the step passes under it. */
+  .onboarding { padding-bottom: 0; }
+  .onboarding-dock {
+    gap: 2px;
+    margin: 0 -18px;
+    padding: 8px 18px calc(10px + env(safe-area-inset-bottom, 0px));
     background: var(--ground);
     border-top: 1px solid var(--pane-edge-soft);
   }
-  .onboarding-skip { margin-bottom: 8px; }
+  .onboarding-skip { margin: 0; padding: 8px 12px; }
 }
+
+/* The same screen laid across a desktop instead of down a phone.
+ *
+ * Nothing is redesigned: the violet band, the meter, the filled fields and the
+ * two buttons are the ones above. What changes is the direction. The band
+ * stops being a strip along the top and becomes the left-hand column for the
+ * full height of the window, and the form takes everything to the right of it.
+ *
+ * The reason is that the phone layout is a 560px column, and on a 27-inch
+ * monitor that is a narrow ribbon of form in the middle of an empty field --
+ * which reads as a page that failed to load rather than as a deliberate shape.
+ * Simply widening it is not the answer either: a text input 1400px wide is
+ * harder to read than a narrow one, not easier. So the width goes to the
+ * layout and the fields keep a comfortable measure.
+ *
+ * 900px is the switch because below it the two columns would each be too
+ * narrow to be worth having; a tablet keeps the phone's stacked shape.
+ */
+@media (min-width: 900px) {
+  .onboarding {
+    max-width: none;
+    padding: 0;
+    grid-template-columns: minmax(280px, 26vw) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "band sheet"
+      "band skip"
+      "band foot";
+  }
+
+  .onboarding-band {
+    grid-area: band;
+    /* No negative margin and no 52px of overhang: nothing is lifted over its
+       lower edge any more, because there is no lower edge in the layout. */
+    margin: 0;
+    padding: 32px;
+    align-content: space-between;
+    grid-template-areas:
+      "icon .    skip"
+      "step step step";
+    row-gap: 32px;
+  }
+  .band-icon { grid-area: icon; }
+  .band-skip { grid-area: skip; justify-self: end; }
+  /* The one piece of type that grows. It is the only thing in this column, and
+     at 15px it would sit in the corner of a tall violet panel looking like an
+     accident. */
+  .band-step {
+    grid-area: step; align-self: end;
+    text-align: left;
+    font-size: clamp(24px, 2.6vw, 38px);
+    line-height: 1.1;
+  }
+
+  /* The sheet stops being a sheet. Its card chrome existed to lift it off the
+     band; here it is the page itself, so the border, the shadow and the
+     rounding all go -- a card floating inside a full-screen layout is the
+     thing that makes a desktop page look like a stretched phone. */
+  .onboarding-sheet {
+    --sheet-pad-x: clamp(24px, 4vw, 56px);
+    --sheet-pad-y: 40px;
+    grid-area: sheet;
+    width: min(900px, 100%);
+    justify-self: center;
+    margin: 0;
+    padding: var(--sheet-pad-y) var(--sheet-pad-x) 8px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    /* Centred down the column, and `safe` is doing real work: it means centred
+       only while the step fits, and aligned to the top the moment it does not.
+       Plain `center` on an overflowing box pushes the first field above the
+       scrollport, where it cannot be scrolled back to. Without the centring, a
+       short step sits against the top of a tall panel with a few hundred
+       pixels of nothing between it and the buttons. */
+    align-content: safe center;
+  }
+  /* No glass to composite here -- the sheet's background is the page's. */
+  .onboarding-head { background: var(--ground); }
+
+  /* Room for a third column now that there is room. `auto-fit` rather than a
+     fixed three, because the steps do not all have the same number of fields:
+     contact has seven and a skill family has two, and a fixed grid would leave
+     the second one with an empty track beside it. */
+  .onboarding-sheet .field-grid {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+
+  .onboarding-head h2 { font-size: 22px; }
+  .onboarding-head .faint { font-size: 14px; }
+
+  /* Dissolved, so the skip and the footer are laid out by `.onboarding`'s grid
+     directly and can sit in the areas named above. Wrapping them for the phone
+     must not cost the desktop a layout box. */
+  .onboarding-dock { display: contents; }
+
+  .onboarding-skip {
+    grid-area: skip;
+    margin: 4px 0 0;
+  }
+
+  .onboarding-foot {
+    grid-area: foot;
+    width: min(900px, 100%);
+    justify-self: center;
+    padding: 16px clamp(24px, 4vw, 56px) 32px;
+    /* Back at the left edge of the form, continue at its right, and the skip
+       centred between them -- the two ends of the width the fields already
+       use. Both hugging the left left the skip floating over nothing and half
+       the column empty. */
+    grid-template-columns: 120px minmax(0, 320px);
+    justify-content: space-between;
+  }
+}
+
 
 /* --- The wait ---
  *
@@ -1984,6 +2288,10 @@ button.small { padding: 7px 13px; font-size: 13px; }
 .plan h2 { font-size: 15px; }
 .plan-price { font-size: 26px; font-weight: 680; letter-spacing: -.03em; }
 .plan-unit { color: var(--accent-strong); font-weight: 560; font-size: 13px; }
+/* The year's total, under the instalment. Quiet, but not faint: it is the
+   number somebody is committing to, and a commitment printed in grey is the
+   sentence people feel misled by later. */
+.plan-total { font-size: 12.5px; color: var(--ink-soft); margin-top: -2px; }
 .plan-blurb { font-size: 13px; flex: 1; margin: 8px 0 14px; }
 .plan button { width: 100%; justify-content: center; }
 /* The chosen one is lifted further rather than merely tinted: at a glance the
@@ -2013,9 +2321,15 @@ button.link {
 
 /* --- Checkout --- */
 
-.checkout { max-width: 620px; }
-.methods { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-@media (max-width: 620px) { .methods { grid-template-columns: 1fr; } }
+/* No cap. It was 620px, from when this was one narrow column of fields; with
+   the payment beside the form there are two columns to place and squeezing
+   them into half a monitor leaves a QR code the size of a stamp next to a
+   wall of white. The measure that matters is kept where it belongs -- on the
+   fields, by the grid that lays them out. */
+.checkout { max-width: none; background: none; border: 0; box-shadow: none; padding: 0; }
+/* The heading and the way out still need the card's own padding back. */
+.checkout > .card-head { padding: 2px 2px 0; }
+.methods { display: grid; gap: 10px; }
 .method {
   display: grid; gap: 3px; text-align: left; padding: 13px 15px;
   border: 1px solid var(--pane-edge-soft); border-radius: var(--radius-sm);
@@ -2023,16 +2337,162 @@ button.link {
 }
 .method strong { font-weight: 620; }
 .method.chosen { border-color: rgba(124, 58, 237, .3); background: var(--accent-wash); }
+
+/* The card, typed here and charged nowhere near here.
+ *
+ * A `fieldset` rather than another `.field-grid`, and the legend is the point:
+ * somebody about to type a card number is entitled to a visible boundary
+ * around the part of the form that asks for it. The panel is the same sunken
+ * surface as the method tiles, so it reads as a continuation of the choice
+ * that was just made rather than as a new screen. */
+.card-fields {
+  display: grid; gap: 12px;
+  margin: 16px 0 0; padding: 14px 16px 16px;
+  border: 1px solid var(--pane-edge-soft); border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+.card-fields legend {
+  padding: 0 0 2px; font-size: 13px; font-weight: 620; color: var(--ink);
+}
+.card-fields label { display: block; font-size: 12px; font-weight: 560; color: var(--ink-soft); }
+.card-fields input { margin-top: 5px; width: 100%; }
+/* The number and the name run the width; expiry and CVV share a row. Four
+   equal boxes would give a sixteen-digit field the same room as a CVV. */
+.card-fields .field-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Wide enough for three: the buyer block is four fields, and at 1400px two
+   columns means four inputs the width of a paragraph each. `auto-fit` rather
+   than a fixed three so it degrades on the way down instead of at one
+   breakpoint. */
+@media (min-width: 1100px) {
+  .checkout-form > .field-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+}
+.card-fields .faint { margin: 0; font-size: 12px; }
+
+/* Why a field is refused, under the field.
+ *
+ * Not italic for decoration: it is the one piece of text in a form that is
+ * about the form rather than part of it, and it has to be told apart from a
+ * hint at a glance. The colour alone would not do that for anybody who
+ * cannot see it -- `aria-invalid` on the input and `role="alert"` here are
+ * what carry it. */
+.field-wrong {
+  display: block; margin-top: 5px;
+  font-size: 12px; font-style: normal; font-weight: 560;
+  color: var(--danger-ink);
+}
+/* The field itself, so the eye lands on the input and not only on the line
+   under it. */
+input[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+  background: var(--danger-wash);
+}
 .method.chosen strong { color: var(--accent-strong); }
 
-.pix { display: grid; grid-template-columns: min(190px, 100%) minmax(0, 1fr); gap: 20px; margin-top: 8px; }
-@media (max-width: 620px) { .pix { grid-template-columns: 1fr; } }
+/* Two columns: what you fill in, and what comes back.
+ *
+ * The Pix used to replace the whole card, so the QR code arrived and the form
+ * went with it -- name, e-mail, the CPF just typed. Anybody who wanted to
+ * check what they had entered, or try a card after all, started over. Side by
+ * side, the form is still there while the payment happens beside it.
+ *
+ * The right column is fixed-width and the left one takes the rest: a summary
+ * and a QR code have a size they want to be, and a form gets more useful the
+ * wider it is. Below 860px they stack, with the payment first -- once a QR
+ * code exists it is the thing being looked at, and on a phone that means it
+ * should not be under a screenful of inputs. */
+.checkout-split {
+  display: grid;
+  /* Two halves. The right one is not a sidebar -- it is the other half of the
+     transaction, and it carries the thing somebody is actually waiting for:
+     the QR code to point a phone at, or the card's answer. `minmax(0, 1fr)`
+     twice rather than `1fr 1fr` because a grid track's default minimum is its
+     content, and one long unbroken Pix string would push its column past
+     half and the other one off the card. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+  margin-top: 16px;
+}
+/* Each half is its own panel. They shared the checkout card's background
+   before, which made one wide box with a seam down the middle rather than two
+   things: the form you fill in, and what comes back. */
+.checkout-form,
+.checkout-side {
+  display: grid; align-content: start; min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--pane-edge-soft); border-radius: var(--radius-sm);
+  background: var(--glass);
+}
+.checkout-form { gap: 0; }
+.checkout-side { gap: 14px; }
+
+/* Which of the two steps you are on. Numbered rather than a progress bar:
+   there are two, and a bar for two states says less than the numbers do. */
+.checkout-steps {
+  display: flex; gap: 18px; flex-wrap: wrap;
+  margin: 0 0 14px; padding: 0; list-style: none;
+  font-size: 13px; color: var(--ink-faint);
+}
+.checkout-steps li { display: flex; align-items: center; gap: 7px; }
+.checkout-steps b {
+  display: grid; place-items: center;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--surface-sunken); color: var(--ink-faint);
+  font-size: 11px; font-weight: 680;
+}
+.checkout-steps .now { color: var(--ink); font-weight: 600; }
+.checkout-steps .now b { background: var(--accent); color: #fff; }
+.checkout-steps .done b { background: var(--accent-wash); color: var(--accent); }
+
+@media (max-width: 860px) {
+  .checkout-split { grid-template-columns: 1fr; }
+  /* Only once there is something to show. A QR code is the thing being looked
+     at the moment it exists, and burying it under a screenful of inputs on a
+     phone is the whole reason this moves; before that the form comes first. */
+  .checkout-split.is-answered .checkout-side { order: -1; }
+}
+
+.checkout-summary,
+.checkout-state {
+  display: grid; gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--pane-edge-soft); border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+.checkout-summary h3,
+.checkout-state h3 { margin: 0; font-size: 14px; font-weight: 640; }
+
+.checkout-summary dl { display: grid; gap: 6px; margin: 0; }
+.checkout-summary dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.checkout-summary dt { margin: 0; font-size: 13px; color: var(--ink-soft); }
+.checkout-summary dd { margin: 0; font-size: 13px; font-weight: 560; text-align: right; }
+/* The line somebody actually reads before pressing the button. */
+.checkout-total { padding-top: 8px; border-top: 1px solid var(--pane-edge-soft); }
+.checkout-total dt, .checkout-total dd { font-size: 15px; font-weight: 680; color: var(--ink); }
+
+.checkout-state.is-paid { border-color: rgba(124, 58, 237, .3); background: var(--accent-wash); }
+.checkout-state label { font-size: 12px; font-weight: 560; color: var(--ink-soft); }
+.checkout-state textarea { font-family: ui-monospace, monospace; font-size: 11px; width: 100%; }
+.checkout-state .faint { margin: 0; font-size: 12px; }
+
+/* Placed by the column rather than sized against it: a QR code that stretches
+   to whatever width is going is a QR code some phone cameras give up on. */
+/* Bigger now that it has half the card. A QR code is read by a phone camera
+   held at arm's length from a monitor, and every extra centimetre of it is
+   one fewer failed scan. */
 .pix-qr {
-  width: min(190px, 100%); height: auto; aspect-ratio: 1; border-radius: var(--radius-sm);
+  justify-self: center;
+  width: min(280px, 100%); height: auto; aspect-ratio: 1;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--pane-edge-soft); background: #fff; padding: 8px;
 }
-.pix-side { display: grid; gap: 8px; align-content: start; }
-.pix-side textarea { font-family: ui-monospace, monospace; font-size: 11px; }
+.checkout-waiting {
+  margin: 0; padding: 14px 16px;
+  border: 1px dashed var(--pane-edge-soft); border-radius: var(--radius-sm);
+  font-size: 12px;
+}
 
 /* --- Top bar --- */
 
@@ -2222,21 +2682,28 @@ button.link {
 
 /* The picker is the globe and the menu together: the icon says what the
    control is for, the select is the control. */
-.locale-picker {
-  display: inline-flex; align-items: center; gap: 5px; margin: 0;
-  padding: 4px 8px 4px 9px; border-radius: 999px;
-  background: var(--glass-strong); border: 1px solid var(--pane-edge-soft);
-  color: var(--ink-soft);
+/* The language pill in the front page's bar: the shared picker, worn small
+   and round. Only the button changes shape — the list it opens is the same
+   one every other picker opens. */
+/* Two classes, and `inline-block`, on purpose.
+   The shared `.picker` is a form field: `width: 100%`, `position: relative`,
+   and declared later in this file than these rules. So a single-class
+   override lost to it on both counts, and the pill went from a shrink-wrapped
+   button to a full-width block that was no longer positioned — which on the
+   sign-in screen, where it is placed against the right edge, shifted it 62px
+   off the left of the window instead. `width: auto` alone would not have
+   fixed it either: auto on a block is "fill the parent". */
+.picker.locale-picker { width: auto; display: inline-block; }
+.locale-picker .picker-button {
+  width: auto; gap: 5px; padding: 4px 8px 4px 9px; border-radius: 999px;
+  background: var(--glass-strong);
+  font-size: 12.5px; font-weight: 560; color: var(--ink-soft);
 }
-.locale-picker select {
-  width: auto; padding: 0 2px; border: 0; background: none;
-  font: inherit; font-size: 12.5px; font-weight: 560; color: inherit;
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-}
-.locale-picker select:focus { outline: none; background: none; }
-.locale-picker svg { flex: none; }
+.locale-picker .picker-button:hover { color: var(--ink); }
+.locale-picker .picker-value { flex: none; }
+.locale-picker .picker-list { min-width: 148px; }
 
-/* Announced, not shown: the select carries its own label for the eye. */
+/* Announced, not shown: the control carries its own label for the eye. */
 .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
@@ -2335,8 +2802,11 @@ button.link {
     padding-top: calc(8px + env(safe-area-inset-top));
     gap: 10px;
   }
-  .locale-picker { padding: 4px 6px; }
-  .locale-picker select { max-width: 3.4em; }
+  .locale-picker .picker-button { padding: 4px 6px; }
+  /* Enough for the longest of the three names. The native select this
+     replaced was capped at 3.4em, which cut "Português" to "Port…" — a
+     language picker that cannot say the language it is set to. */
+  .locale-picker .picker-value { max-width: 6em; overflow: hidden; text-overflow: ellipsis; }
   .topbar-credits { padding: 6px 12px; }
   .topbar-credits-word { display: none; }
 
@@ -2357,13 +2827,24 @@ button.link {
   .modal-layer { padding: 0; place-items: end stretch; }
   .modal {
     max-width: none;
+    /* Both ends at the same height: the sheet is always the same size on a
+       phone, and a long form scrolls inside it rather than growing until it
+       touches the status bar. */
     min-height: min(92dvh, 100%);
+    max-height: 92dvh;
     border-radius: 20px 20px 0 0;
     border-bottom: 0;
-    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
   }
+  .modal-body { padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .modal-guard { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .modal .card-head { padding-right: 44px; }
   .modal-close { top: 12px; right: 12px; }
+
+  /* The page-shaped pane keeps its shape here too. Without this it inherits
+     the bottom sheet's minimum height and its padding, and an A4 page ends up
+     inset in a taller white panel with empty space under it. */
+  .modal-sheet { min-height: 0; }
+  .modal-sheet .modal-body { padding: 0; }
 
   .install-banner {
     display: flex; align-items: center; gap: 10px;
@@ -2578,3 +3059,935 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
 /* The stacked fallback, used when the PDF cannot be drawn: no absolute
    positioning to de-overlap, so plain flow with a gap. */
 .reader-notes.shown { display: grid; gap: 10px; }
+
+/* --- The front page ---------------------------------------------------------
+ *
+ * The only screen a stranger sees, and the only one that has to sell rather
+ * than serve. It is wider than the application (the application is a tool and
+ * lives in a column; this is a page and lives on the page), and it is the one
+ * place a full-bleed band is allowed — the alternating grounds are what stop
+ * seven sections from reading as one long scroll.
+ *
+ * It reuses the application's tokens rather than introducing a second palette.
+ * A landing page that does not look like the product is a landing page that
+ * lied, and the first thing somebody sees after signing up is the product.
+ */
+
+.landing {
+  min-height: 100vh; min-height: 100dvh;
+  background: var(--ground);
+  display: flex; flex-direction: column;
+}
+
+/* The sections the bar and the footer link to. The bar is sticky, so without
+   this the heading you asked for ends up underneath it. */
+.landing-section[id],
+.landing-ats[id],
+.landing-abroad[id] { scroll-margin-top: 84px; }
+
+/* --- The bar --- */
+
+/* The blur is on a pseudo-element, not on the bar.
+ *
+ * `backdrop-filter` makes whatever carries it the containing block for every
+ * `position: fixed` descendant. The theme and language controls live in this
+ * bar and pin themselves to the corner of the *viewport* on a phone, so with
+ * the filter on the bar they pinned themselves to the corner of the bar
+ * instead and sat on top of the wordmark. Moved to a layer behind the bar's
+ * own content, the blur looks identical and the bar stops capturing things
+ * that were never meant to be positioned against it. */
+.landing-bar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 20px;
+  padding: 12px max(20px, 4vw);
+  padding-top: calc(12px + env(safe-area-inset-top));
+  border-bottom: 1px solid var(--pane-edge-soft);
+}
+.landing-bar::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: color-mix(in srgb, var(--ground) 86%, transparent);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+.landing-brand {
+  display: flex; align-items: center; gap: 10px;
+  color: inherit; text-decoration: none; font-weight: 680; letter-spacing: -.02em;
+}
+.landing-nav { display: flex; gap: 22px; margin-left: 12px; }
+.landing-nav a {
+  color: var(--ink-soft); text-decoration: none; font-size: 14px; font-weight: 550;
+}
+.landing-nav a:hover { color: var(--ink); }
+.landing-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.landing-actions { display: flex; gap: 8px; }
+
+/* --- Sections --- */
+
+.landing main { flex: 1; }
+.landing-section {
+  padding: 72px max(20px, 4vw);
+  /* The content column, not the section: the band behind it runs edge to edge
+     and the words inside it stop where they are readable. */
+  --column: 1120px;
+}
+.landing-section > h2,
+.landing-section > .landing-sub,
+.landing-section > .landing-fineprint {
+  max-width: var(--column); margin-inline: auto;
+}
+.landing-section > h2 { font-size: 30px; letter-spacing: -.03em; }
+.landing-sub { margin-top: 10px; color: var(--ink-soft); max-width: 62ch; font-size: 15px; }
+
+/* Alternating ground. Three per cent of difference, like every other surface
+   in this application — enough to separate two sections, not enough to read as
+   a different page. */
+.landing-section.is-band { background: var(--ground-content); }
+
+/* --- 1. The hero --- */
+
+.landing-hero {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  gap: 48px; align-items: center;
+  max-width: 1120px; margin-inline: auto;
+  padding: 72px max(20px, 4vw) 84px;
+}
+.landing-eyebrow {
+  display: inline-block; margin-bottom: 14px;
+  padding: 5px 12px; border-radius: 999px;
+  background: var(--accent-wash); color: var(--accent-strong);
+  font-size: 12.5px; font-weight: 650;
+}
+.landing-hero h1 {
+  font-size: clamp(32px, 5vw, 52px); line-height: 1.06; letter-spacing: -.035em;
+}
+.landing-lead {
+  margin-top: 18px; max-width: 54ch;
+  font-size: 17px; line-height: 1.6; color: var(--ink-soft);
+}
+.landing-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.big { padding: 14px 26px; font-size: 15px; border-radius: var(--radius-button); }
+.landing-fineprint { margin-top: 14px; font-size: 13px; }
+
+/* The drawing. Deliberately not a screenshot: a screenshot goes stale on the
+   next release and a shape does not. */
+.landing-hero-art { display: grid; place-items: center; }
+.landing-paper {
+  position: relative;
+  width: min(100%, 340px); padding: 30px 28px 42px;
+  display: grid; gap: 13px;
+  background: var(--glass); border: 1px solid var(--pane-edge);
+  border-radius: var(--radius);
+  box-shadow: 0 30px 60px rgba(15, 23, 42, .13);
+  transform: rotate(-2deg);
+}
+.landing-paper-line { height: 9px; border-radius: 5px; background: var(--surface-sunken); }
+.landing-paper-line.is-title { height: 16px; width: 62%; background: var(--accent-wash); }
+.landing-paper-line.is-sub { height: 9px; width: 40%; }
+.landing-paper-line.is-short { width: 72%; }
+.landing-paper-tag {
+  position: absolute; right: -14px; bottom: -16px;
+  padding: 9px 15px; border-radius: 999px;
+  background: var(--accent-gradient); color: #fff;
+  font-size: 13px; font-weight: 680;
+  box-shadow: 0 12px 26px rgba(124, 58, 237, .35);
+}
+
+/* --- 2. The steps --- */
+
+.landing-steps {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px; margin: 34px auto 0; padding: 0; max-width: 1120px;
+  list-style: none; counter-reset: none;
+}
+.landing-steps li {
+  position: relative;
+  padding: 26px 24px;
+  background: var(--glass); border: 1px solid var(--pane-edge);
+  border-radius: var(--radius);
+}
+.landing-step-mark {
+  display: grid; place-items: center;
+  width: 42px; height: 42px; border-radius: 13px;
+  background: var(--accent-wash); color: var(--accent);
+  margin-bottom: 16px;
+}
+.landing-step-number {
+  position: absolute; top: 24px; right: 24px;
+  font-size: 34px; font-weight: 750; line-height: 1;
+  color: var(--pane-edge); letter-spacing: -.04em;
+}
+.landing-steps h3 { font-size: 16px; margin-bottom: 7px; }
+.landing-steps p { color: var(--ink-soft); font-size: 14px; line-height: 1.55; }
+
+/* --- 4. The reasons --- */
+
+.landing-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px; margin: 34px auto 0; max-width: 1120px;
+}
+.landing-card {
+  padding: 26px 24px;
+  background: var(--glass); border: 1px solid var(--pane-edge);
+  border-radius: var(--radius);
+}
+.landing-card-mark {
+  display: grid; place-items: center;
+  width: 42px; height: 42px; border-radius: 13px;
+  background: var(--accent-wash); color: var(--accent);
+  margin-bottom: 16px;
+}
+.landing-card h3 { font-size: 16px; margin-bottom: 8px; }
+.landing-card p { color: var(--ink-soft); font-size: 14px; line-height: 1.6; }
+
+/* --- 5. The plans --- */
+
+.landing-plans {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 18px; margin: 34px auto 0; max-width: 1120px; align-items: start;
+}
+.landing-plan {
+  position: relative;
+  display: grid; gap: 8px; justify-items: start;
+  padding: 26px 24px;
+  background: var(--glass); border: 1px solid var(--pane-edge);
+  border-radius: var(--radius);
+}
+.landing-plan.is-featured {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--accent), 0 22px 44px rgba(124, 58, 237, .18);
+}
+.landing-plan h3 { font-size: 15px; color: var(--ink-soft); font-weight: 600; }
+.landing-price { font-size: 30px; font-weight: 750; letter-spacing: -.03em; }
+.landing-price .faint { font-size: 14px; font-weight: 550; }
+.landing-plan-unit { color: var(--accent-strong); font-size: 13px; font-weight: 620; }
+.landing-plan .muted { font-size: 13.5px; line-height: 1.5; }
+.landing-plan button { width: 100%; justify-content: center; margin-top: 10px; }
+
+/* --- 6. The questions --- */
+
+/* The questions are narrower than the other sections, so the heading above
+   them is too — a title at the full column width over a list at two thirds of
+   it reads as two sections that were pasted together. */
+.landing-section.is-narrow > h2,
+.landing-section.is-narrow > .landing-sub { max-width: 780px; }
+
+.landing-faq { display: grid; gap: 10px; margin: 30px auto 0; max-width: 780px; }
+.landing-faq details {
+  padding: 18px 20px;
+  background: var(--glass); border: 1px solid var(--pane-edge);
+  border-radius: var(--radius-sm);
+}
+.landing-faq summary {
+  font-weight: 620; cursor: pointer; list-style: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.landing-faq summary::-webkit-details-marker { display: none; }
+/* A plus that becomes a minus. Drawn rather than an icon component, because it
+   has to be inside the `summary` for the whole row to be the target. */
+.landing-faq summary::after {
+  content: '+'; font-size: 20px; font-weight: 400; color: var(--ink-faint); line-height: 1;
+}
+.landing-faq details[open] summary::after { content: '−'; }
+.landing-faq p { margin-top: 12px; color: var(--ink-soft); font-size: 14.5px; line-height: 1.65; }
+
+/* --- The last ask --- */
+
+.landing-final {
+  padding: 76px max(20px, 4vw);
+  text-align: center;
+  background: var(--hero-band); color: #fff;
+}
+.landing-final h2 { font-size: clamp(24px, 3.6vw, 34px); letter-spacing: -.03em; }
+.landing-final > p { margin: 12px auto 26px; max-width: 46ch; opacity: .86; font-size: 16px; }
+/* White on the band, whatever the accent is doing. */
+.landing-final .primary {
+  background: #fff; color: #4c1d95; border-color: transparent;
+}
+.landing-final .primary:hover { background: rgba(255, 255, 255, .9); }
+/* --- The footer --- */
+
+.landing-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 24px 32px; align-items: center;
+  padding: 40px max(20px, 4vw) calc(40px + env(safe-area-inset-bottom));
+  background: var(--ground-content);
+  border-top: 1px solid var(--pane-edge-soft);
+}
+.landing-footer-brand { display: flex; align-items: center; gap: 12px; }
+.landing-footer-brand p { font-size: 13px; margin-top: 2px; }
+.landing-footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
+.landing-footer nav a {
+  color: var(--ink-soft); text-decoration: none; font-size: 13.5px;
+}
+.landing-footer nav a:hover { color: var(--ink); }
+.landing-footer-actions { display: flex; gap: 8px; }
+.landing-footer-legal {
+  grid-column: 1 / -1;
+  padding-top: 22px; border-top: 1px solid var(--pane-edge-soft);
+  color: var(--ink-faint); font-size: 12.5px;
+}
+
+/* --- The grader ------------------------------------------------------------
+ *
+ * The one thing on this page that does something. It gets the most room and the
+ * strongest border, because a section that only claims things and a section
+ * that works should not look alike.
+ */
+
+.grader { max-width: 820px; margin: 30px auto 0; display: grid; gap: 18px; }
+.grader-drop {
+  display: grid; justify-items: center; gap: 10px;
+  padding: 40px 24px;
+  background: var(--glass);
+  border: 2px dashed var(--pane-edge); border-radius: var(--radius);
+  text-align: center;
+  transition: border-color .16s ease, background .16s ease;
+}
+.grader-drop.is-over { border-color: var(--accent); background: var(--accent-wash); }
+.grader-mark {
+  display: grid; place-items: center;
+  width: 46px; height: 46px; border-radius: 14px;
+  background: var(--accent-wash); color: var(--accent);
+}
+/* A `label` pointing at the hidden input, so the whole thing is one control for
+   a keyboard and a screen reader without a click handler forwarding to it. */
+.grader-drop label.button { cursor: pointer; }
+.grade-private { font-size: 12.5px; color: var(--ink-faint); }
+
+.grade-report { display: grid; gap: 16px; }
+.grade-score {
+  display: grid; justify-items: center; gap: 2px;
+  padding: 26px;
+  border-radius: var(--radius);
+  background: var(--glass); border: 1px solid var(--pane-edge);
+}
+.grade-score strong { font-size: 54px; font-weight: 780; letter-spacing: -.04em; line-height: 1; }
+.grade-score span { font-size: 15px; font-weight: 650; }
+.grade-score p { font-size: 12.5px; margin-top: 6px; }
+.grade-score.is-strong strong, .grade-score.is-strong span { color: var(--ok-ink); }
+.grade-score.is-fair strong, .grade-score.is-fair span { color: var(--warn-ink); }
+.grade-score.is-weak strong, .grade-score.is-weak span { color: var(--danger-ink); }
+
+.grade-checks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.grade-check {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px 16px;
+  background: var(--glass); border: 1px solid var(--pane-edge);
+  border-radius: var(--radius-sm);
+}
+/* The stripe is the whole signal at a glance: a column of red down the left is
+   read before a single word of it is. */
+.grade-check.is-bad { border-left: 3px solid var(--danger); }
+.grade-check.is-warn { border-left: 3px solid var(--warn-ink); }
+.grade-check.is-good { border-left: 3px solid var(--ok-ink); }
+.grade-icon { flex: none; margin-top: 1px; }
+.grade-check.is-good .grade-icon { color: var(--ok-ink); }
+.grade-check.is-warn .grade-icon { color: var(--warn-ink); }
+.grade-check.is-bad .grade-icon { color: var(--danger-ink); }
+.grade-check strong { font-size: 13.5px; }
+.grade-check p { margin-top: 3px; color: var(--ink-soft); font-size: 13.5px; line-height: 1.5; }
+
+.grade-next {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 20px 22px;
+  background: var(--accent-wash); border-radius: var(--radius);
+}
+.grade-next p { max-width: 52ch; font-size: 14px; color: var(--accent-strong); font-weight: 550; }
+
+/* --- Narrow ---------------------------------------------------------------- */
+
+@media (max-width: 960px) {
+  .landing-hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-bottom: 60px; }
+  /* The drawing goes below the words and stops being the first thing on a
+     phone, where the first thing has to be the sentence. */
+  .landing-hero-art { order: 2; }
+  .landing-steps, .landing-grid { grid-template-columns: minmax(0, 1fr); }
+  .landing-nav { display: none; }
+  .landing-footer { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .landing-section { padding: 52px max(16px, 4vw); }
+  .landing-section > h2 { font-size: 24px; }
+  /* Both doors stay. Hiding "sign in" on a phone leaves somebody who already
+     has an account with nothing to press but "create account", and the footer
+     is the length of the page away. They shrink instead. */
+  .landing-actions button { padding: 8px 12px; font-size: 13px; }
+  .landing-bar { gap: 10px; }
+
+  /* --- Theme and language, off the bar ---
+   *
+   * Four controls and a wordmark do not fit across a phone: the language
+   * picker was being squeezed to a globe and two letters, next to two buttons,
+   * next to the name. So the two preferences leave the bar and pin themselves
+   * to the bottom left, where a thumb already is and where nothing else on
+   * this page lives.
+   *
+   * Stacked with the language at the very bottom because it is the one people
+   * reach for: somebody who cannot read the page cannot read their way to it.
+   * Plain `column`, so the DOM order (theme, then language) is also the order
+   * down the screen and the reading order matches what is on it.
+   */
+  .landing-tools {
+    position: fixed; z-index: 30;
+    left: 14px; bottom: calc(14px + env(safe-area-inset-bottom));
+    margin-left: 0;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  }
+  /* Opaque, not glass: these float over whatever section is scrolling past,
+     and glass over a violet band is a smudge. */
+  .landing-tools .icon,
+  .landing-tools .locale-picker {
+    background: var(--pane-popup);
+    border: 1px solid var(--pane-edge);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .14);
+  }
+  .landing-tools .locale-picker select { max-width: none; }
+  /* The last section ends above them rather than behind them. */
+  .landing-footer { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .landing-cta { flex-direction: column; align-items: stretch; }
+  .landing-cta .button, .landing-cta button { justify-content: center; }
+  .grade-next { flex-direction: column; align-items: stretch; }
+  .grade-next button { justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grader-drop { transition: none; }
+}
+
+/* The gate's way back to the page that sent them here. */
+.gate-back { position: absolute; top: 16px; left: 16px; z-index: 3; }
+
+/* The wait while a PDF is parsed. A row rather than a centred wheel: it sits
+   under the drop zone and has to read as "this one is working", not as the
+   whole page loading. */
+.grade-reading {
+  display: flex; align-items: center; gap: 16px;
+  padding: 20px 22px;
+  background: var(--glass); border: 1px solid var(--pane-edge);
+  border-radius: var(--radius);
+}
+.grade-reading strong { font-size: 14.5px; }
+.grade-reading p { font-size: 13px; margin-top: 2px; }
+
+/* The ask for somebody who has no PDF to hand. Quieter than the one under a
+   finished report, which can point at what the report just said. */
+.grade-invite {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 18px 22px;
+  border: 1px solid var(--pane-edge); border-radius: var(--radius);
+}
+.grade-invite p { max-width: 52ch; font-size: 14px; color: var(--ink-soft); }
+
+@media (max-width: 560px) {
+  .grade-invite { flex-direction: column; align-items: stretch; }
+  .grade-invite button { justify-content: center; }
+}
+
+/* --- The walk around the application ------------------------------------
+
+   The dimming is a shadow on the ring, not a panel of its own: one element
+   with a 9999px spread darkens everything outside its rectangle and nothing
+   inside it, so the highlighted control is the page at full strength and
+   there is no second layer to keep aligned with the first. The ring itself
+   never takes a click — the scrim under it is what closes.                */
+
+.tour-layer { position: fixed; inset: 0; z-index: 60; }
+.tour-scrim { position: absolute; inset: 0; }
+
+.tour-ring {
+  position: fixed;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 9999px rgba(12, 10, 26, .55), 0 0 0 2px var(--accent);
+  pointer-events: none;
+  transition: top .18s ease, left .18s ease, width .18s ease, height .18s ease;
+}
+
+/* No ring to cut a hole in, so the dimming has to come from somewhere. */
+.tour-layer:not(:has(.tour-ring)) .tour-scrim { background: rgba(12, 10, 26, .55); }
+
+.tour-card {
+  position: fixed; z-index: 1;
+  width: min(340px, calc(100vw - 32px));
+  background: var(--pane-popup);
+  -webkit-backdrop-filter: var(--blur-heavy); backdrop-filter: var(--blur-heavy);
+  border: 1px solid var(--pane-edge);
+  border-radius: var(--radius);
+  box-shadow: 0 22px 60px rgba(12, 10, 26, .28);
+  padding: 18px 20px 16px;
+  animation: modal-in .2s cubic-bezier(.2, .8, .3, 1);
+}
+.tour-card.is-centered { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); }
+.tour-card h2 { font-size: 17px; margin-top: 4px; }
+.tour-card p { color: var(--ink-soft); font-size: 13.5px; margin-top: 8px; }
+.tour-count { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-strong); }
+
+.tour-languages { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.tour-language {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; font-size: 13px;
+  background: var(--on-card); color: var(--ink-soft);
+  border: 1px solid var(--pane-edge-soft); border-radius: 999px;
+}
+.tour-language:hover { background: var(--on-card-hover); color: var(--ink); }
+.tour-language.is-on { background: var(--accent-wash); color: var(--accent-strong); border-color: rgba(124, 58, 237, .28); }
+
+.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+.tour-spacer { flex: 1; }
+
+/* The way back in. Bottom right, and a circle at rest: pinned halfway up the
+   right edge it sat on top of whatever the page had put there — on the
+   generator, the middle of the column that explains how generating works.
+   The corner is the one place a floating control does not land on text, and
+   it is where everybody already looks for one. The word appears on hover and
+   on focus, so it is a labelled button to the keyboard and a glyph to the
+   layout. */
+.tour-launcher {
+  position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 30;
+  display: inline-flex; align-items: center; gap: 0;
+  height: 46px; padding: 0 14px;
+  background: var(--accent-gradient); color: #fff;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 999px;
+  box-shadow: 0 12px 34px rgba(76, 29, 149, .32);
+  font-size: 13px; font-weight: 560;
+}
+.tour-launcher:hover { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+/* Widening the label rather than revealing it: `display: none` would make the
+   button jump on hover, and a target that moves out from under the pointer is
+   a target that gets missed. */
+.tour-launcher-label {
+  max-width: 0; overflow: hidden; white-space: nowrap;
+  transition: max-width .18s ease, margin-left .18s ease;
+}
+.tour-launcher:hover .tour-launcher-label,
+.tour-launcher:focus-visible .tour-launcher-label { max-width: 6em; margin-left: 7px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-launcher-label { transition: none; }
+}
+
+/* Where the install offer takes the bottom of the screen, this sits above it. */
+@media (max-width: 900px) {
+  .tour-launcher { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+
+/* --- The referral flyer -------------------------------------------------
+
+   A flyer and not a notice: a coloured band, one number in large type, one
+   button. It is an advert, and an advert dressed as a system message is a
+   worse advert and a worse system message.                                */
+
+.flyer-layer {
+  position: fixed; inset: 0; z-index: 50;
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(26, 26, 46, .3);
+  -webkit-backdrop-filter: saturate(140%) blur(6px); backdrop-filter: saturate(140%) blur(6px);
+  animation: layer-in .18s ease;
+}
+
+.flyer {
+  position: relative; overflow: hidden;
+  width: min(420px, 100%);
+  background: var(--pane-popup);
+  border: 1px solid var(--pane-edge);
+  border-radius: var(--radius);
+  box-shadow: 0 30px 80px rgba(12, 10, 26, .32);
+  animation: modal-in .22s cubic-bezier(.2, .8, .3, 1);
+}
+/* On the coloured band, so it carries its own surface: the shared `.icon`
+   background is a pale chip, and a white glyph on it is a white glyph on
+   white. */
+.flyer-close {
+  position: absolute; top: 10px; right: 10px; z-index: 1;
+  color: #fff; background: rgba(255, 255, 255, .2); border-color: transparent;
+}
+.flyer-close:hover { background: rgba(255, 255, 255, .34); color: #fff; }
+
+.flyer-band { background: var(--accent-gradient); color: #fff; padding: 26px 24px 22px; text-align: center; }
+.flyer-mark {
+  display: inline-grid; place-items: center; width: 46px; height: 46px;
+  background: rgba(255, 255, 255, .18); border-radius: 50%; margin-bottom: 10px;
+}
+.flyer-kicker { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; opacity: .85; }
+.flyer-band h2 { font-size: 25px; line-height: 1.15; margin-top: 6px; color: #fff; }
+
+.flyer-body { padding: 20px 24px 22px; }
+.flyer-body p { font-size: 13.5px; color: var(--ink-soft); }
+.flyer-steps { margin: 14px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; color: var(--ink-soft); }
+.flyer-actions { display: flex; gap: 8px; margin-top: 18px; }
+.flyer-actions .button { flex: 1; justify-content: center; }
+.flyer-fine { margin-top: 12px; font-size: 12px; color: var(--ink-faint); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flyer, .flyer-layer, .tour-card { animation: none; }
+  .tour-ring { transition: none; }
+}
+
+/* --- The screening machine -------------------------------------------------
+ *
+ * Its own section rather than a card in the grid, because it is the claim that
+ * decides it for most people. Everything else on this page is about the words
+ * in a résumé; this is about whether anything reads them at all.
+ */
+
+.landing-badge {
+  display: inline-flex; align-items: center; gap: 9px;
+  margin-top: 22px; padding: 9px 15px 9px 13px;
+  border-radius: 999px;
+  background: var(--ok-wash); color: var(--ok-ink);
+  font-size: 13.5px; font-weight: 620;
+}
+.landing-badge svg { flex: none; }
+
+.landing-ats {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  gap: 52px; align-items: center;
+  max-width: 1120px; margin-inline: auto;
+  padding: 72px max(20px, 4vw);
+}
+.landing-ats h2 { font-size: 30px; letter-spacing: -.03em; }
+.landing-ats .landing-sub { margin-bottom: 26px; }
+.landing-ats button { margin-top: 4px; }
+
+.landing-ticks { display: grid; gap: 15px; margin: 0 0 26px; padding: 0; list-style: none; }
+.landing-ticks li { display: flex; gap: 11px; align-items: flex-start; }
+.landing-ticks svg { flex: none; margin-top: 2px; color: var(--ok-ink); }
+.landing-ticks span { font-size: 14.5px; line-height: 1.6; color: var(--ink-soft); }
+.landing-ticks strong { color: var(--ink); font-weight: 640; }
+
+/* Two cards side by side: the résumé a screening system reads, and the one it
+   loses. The comparison is the argument, so it is drawn rather than described. */
+.landing-ats-art { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.landing-ats-card {
+  display: grid; gap: 9px; align-content: start;
+  padding: 18px 16px 22px;
+  background: var(--glass); border: 1px solid var(--pane-edge);
+  border-radius: var(--radius-sm);
+  min-height: 190px;
+}
+.landing-ats-card.is-good { border-color: color-mix(in srgb, var(--ok-ink) 35%, transparent); }
+.landing-ats-card.is-bad {
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  /* Greyed and slightly askew: what arrives when the layout defeated the
+     parser is not a worse résumé, it is a scrambled one. */
+  opacity: .72;
+}
+.landing-ats-label {
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.landing-ats-card.is-good .landing-ats-label { color: var(--ok-ink); }
+.landing-ats-card.is-bad .landing-ats-label { color: var(--danger-ink); }
+.landing-ats-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 54px; }
+.landing-ats-columns span {
+  border-radius: 5px;
+  background: repeating-linear-gradient(
+    var(--surface-sunken) 0 7px, transparent 7px 13px
+  );
+}
+.landing-ats-photo {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--surface-sunken);
+}
+
+/* The language picker, where it sits on the two signed-out screens. Two
+   classes for the same reason as `.picker.locale-picker` above: `.picker`
+   declares `position: relative` and is declared after this. */
+.picker.gate-locale { position: absolute; top: 16px; right: 16px; z-index: 3; }
+
+/* On a phone the theme toggle comes back to this corner, so the pill moves
+   over to leave it room. Declared here rather than with the rest of the
+   narrow rules, which come earlier in this file than the base rule above and
+   would lose to it. */
+@media (max-width: 720px) {
+  .picker.gate-locale { top: 14px; right: 50px; }
+}
+
+@media (max-width: 960px) {
+  .landing-ats { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .landing-ats-art { order: 2; }
+}
+
+@media (max-width: 560px) {
+  .landing-ats { padding: 52px max(16px, 4vw); }
+  .landing-ats h2 { font-size: 24px; }
+  .landing-ats button { width: 100%; justify-content: center; }
+}
+
+/* --- What a good résumé is for ---------------------------------------------
+ *
+ * The pay ranges. They are the strongest thing on the page and they are also
+ * the easiest to overclaim with, so the section is built to be read honestly:
+ * a range rather than a figure, the region beside it, and the footnote saying
+ * what these are in normal type rather than in the smallest on the page.
+ */
+
+.landing-abroad {
+  max-width: 1120px; margin-inline: auto;
+  padding: 72px max(20px, 4vw);
+}
+.landing-abroad > h2 { font-size: 30px; letter-spacing: -.03em; }
+
+.landing-roles {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px; margin: 32px 0 28px;
+}
+.landing-role {
+  display: grid; gap: 4px; align-content: start;
+  padding: 22px 20px;
+  background: var(--glass); border: 1px solid var(--pane-edge);
+  border-radius: var(--radius);
+}
+.landing-role-where {
+  font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.landing-role h3 { font-size: 15px; margin-top: 2px; }
+.landing-role-pay {
+  margin-top: 8px;
+  font-size: 21px; font-weight: 740; letter-spacing: -.025em;
+  color: var(--ok-ink);
+}
+.landing-role-pay span {
+  display: block;
+  font-size: 12px; font-weight: 550; letter-spacing: 0; color: var(--ink-faint);
+  margin-top: 2px;
+}
+
+.landing-abroad-ask {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 20px; padding: 26px 28px; margin-bottom: 18px;
+  background: var(--accent-wash); border-radius: var(--radius);
+}
+.landing-abroad-ask p {
+  max-width: 40ch; font-size: 19px; font-weight: 650; letter-spacing: -.02em;
+  color: var(--accent-strong);
+}
+
+/* The line above the last ask: the arithmetic of a job hunt, and the whole
+   argument for the product. It used to be set as fine print under the heading,
+   which is where an argument goes to be skipped. Now it is the first thing read
+   in the band, in its own framed block, and the heading answers it. */
+.landing-final-maths {
+  max-width: 42ch; margin: 0 auto 28px; padding: 22px 26px;
+  font-size: clamp(17px, 2.1vw, 21px); font-weight: 640; line-height: 1.45;
+  letter-spacing: -.015em; opacity: 1;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, .12);
+  border: 1px solid rgba(255, 255, 255, .22);
+}
+
+@media (max-width: 560px) {
+  .landing-final-maths { padding: 18px 18px; margin-bottom: 22px; }
+}
+
+@media (max-width: 560px) {
+  .landing-abroad { padding: 52px max(16px, 4vw); }
+  .landing-abroad > h2 { font-size: 24px; }
+  .landing-abroad-ask { flex-direction: column; align-items: stretch; text-align: center; }
+  .landing-abroad-ask p { max-width: none; font-size: 17px; }
+  .landing-abroad-ask button { justify-content: center; }
+}
+
+/* --- Arriving ---------------------------------------------------------------
+ *
+ * Blocks fade up the first time they are scrolled to. Decoration, and written
+ * as decoration: the content is in the DOM either way, so a crawler, a reader
+ * with JavaScript off and a browser with no `IntersectionObserver` all see the
+ * finished page rather than an empty one waiting for an event.
+ *
+ * The transform is `translateY` and nothing else. A `scale` on a block of text
+ * makes the type blurry for the length of the animation, which is a strange
+ * thing to do to the paragraph somebody is trying to read.
+ */
+
+.reveal > *,
+.reveal-item {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity .5s ease, transform .5s cubic-bezier(.2, .7, .3, 1);
+}
+.reveal.is-in > *,
+.reveal.is-in .reveal-item,
+.reveal-item.is-in { opacity: 1; transform: none; }
+
+/* A group's children stagger. The delay is set inline per child, because it
+   depends on how many there are and CSS cannot count them without a rule per
+   position. */
+.reveal.is-in .reveal-item { transition-delay: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Not slowed. Off, and already arrived. */
+  .reveal > *,
+  .reveal-item {
+    opacity: 1; transform: none; transition: none; transition-delay: 0s !important;
+  }
+}
+
+/* --- What people say --------------------------------------------------------
+ *
+ * Written by us and labelled as such under the heading. See `VOICES` in
+ * `Landing.tsx` for why that label is not optional.
+ */
+
+.landing-voices {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px; margin: 32px auto 0; max-width: 1120px;
+}
+.landing-voice {
+  display: grid; gap: 16px; align-content: space-between;
+  margin: 0; padding: 24px 22px;
+  background: var(--glass); border: 1px solid var(--pane-edge);
+  border-radius: var(--radius);
+}
+.landing-voice blockquote {
+  margin: 0; font-size: 15px; line-height: 1.65; color: var(--ink);
+}
+/* The quotation mark is drawn rather than typed: typed, it is part of the
+   sentence and a screen reader says it. */
+.landing-voice blockquote::before {
+  content: '';
+  display: block; width: 22px; height: 3px; border-radius: 2px;
+  background: var(--accent); margin-bottom: 14px;
+}
+.landing-voice figcaption { display: grid; gap: 1px; font-size: 13px; }
+.landing-voice-who { font-weight: 650; }
+
+/* --- The picker ---------------------------------------------------------
+
+   A button that wears the same fill, border and radius as a text field, and
+   a list under it drawn on this application's own surfaces. See the note at
+   the top of `Picker.tsx` for why the native control was given up.        */
+
+.picker { position: relative; width: 100%; }
+
+.picker-button {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; padding: 11px 13px;
+  background: var(--on-card); color: var(--ink);
+  border: 1px solid var(--pane-edge-soft); border-radius: var(--radius-sm);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  font: inherit; text-align: left;
+}
+.picker-button:hover { background: var(--on-card-hover); }
+.picker-button.is-open { border-color: rgba(124, 58, 237, .35); }
+.picker-button:disabled { color: var(--ink-soft); cursor: default; opacity: 1; }
+.picker-button:disabled:hover { background: var(--on-card); }
+/* The chevron is the last child and the value the elastic one, so the glyph
+   is pinned to the right edge however long the word is. */
+.picker-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-button > svg:last-child { flex: none; color: var(--ink-faint); }
+.picker-button.is-open > svg:last-child { transform: rotate(180deg); }
+.picker-button > svg { transition: transform .16s ease; }
+
+.picker-list {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 20;
+  min-width: 100%; max-height: 264px; overflow-y: auto;
+  display: grid; gap: 2px; padding: 5px;
+  background: var(--pane-menu);
+  border: 1px solid var(--pane-edge); border-radius: var(--radius-sm);
+  box-shadow: 0 16px 40px rgba(12, 10, 26, .18);
+  animation: picker-in .14s ease;
+}
+
+.picker-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; padding: 8px 10px;
+  background: none; border: 0; border-radius: 9px;
+  font: inherit; font-size: 13.5px; color: var(--ink); text-align: left;
+  white-space: nowrap;
+}
+.picker-option:hover, .picker-option:focus-visible { background: var(--on-card-hover); }
+.picker-option.is-on { color: var(--accent-strong); font-weight: 560; }
+.picker-option svg { flex: none; }
+
+@keyframes picker-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picker-list { animation: none; }
+  .picker-button > svg { transition: none; }
+}
+
+/* A picked value beside a typed one, in the profile's two-column rows: the
+   name is a `<label>` wrapping an input and this is not, so it says in CSS
+   what the label element was saying by itself. */
+.field-grid .field, .editor-row .field { display: block; }
+.field-grid .field-name, .editor-row .field-name {
+  display: block; font-size: 12px; font-weight: 560; color: var(--ink-soft); margin-bottom: 5px;
+}
+
+/* --- What is read before the page --------------------------------------
+
+   The chance of being called, and the questions to settle before sending.
+   Both sit above the résumé, so both are wide and quiet: a band with one
+   figure in it, and a grid of question and answer.                        */
+
+.odds-banner {
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+}
+.odds-figure {
+  font-size: clamp(38px, 6vw, 54px); font-weight: 700; letter-spacing: -.03em;
+  line-height: 1;
+}
+/* The match ring's three bands, so the same reading is the same colour in
+   both places on this page. */
+.odds-figure.good { color: var(--ok-ink); }
+.odds-figure.fair { color: var(--warn-ink); }
+.odds-figure.poor { color: var(--danger-ink); }
+.odds-words { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.odds-line { font-size: 16px; font-weight: 560; }
+.odds-words .faint { font-size: 12.5px; }
+
+/* Two columns, three rows at most — the parser caps the list at six. Below
+   that width the questions are longer than the column and it becomes one. */
+.tips-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px; margin-top: 14px;
+}
+.tip {
+  padding: 13px 15px; border-radius: var(--radius-sm);
+  background: var(--surface-sunken); border: 1px solid var(--pane-edge-soft);
+}
+.tip h3 { font-size: 13.5px; font-weight: 620; }
+.tip p { margin-top: 5px; font-size: 13px; color: var(--ink-soft); }
+
+@media (max-width: 760px) {
+  .tips-grid { grid-template-columns: minmax(0, 1fr); }
+  .odds-banner { gap: 14px; }
+}
+
+/* --- The name, set as a logotype ------------------------------------------
+ *
+ * Still text: a word in the page's own typeface costs no request, is
+ * selectable, is read aloud correctly and scales without a second file. What
+ * makes it a mark is the weight, the tracking, and the square after it.
+ *
+ * The square is the tile beside the name, smaller. That is what ties the two
+ * together: without it they are an icon and some text that happen to be
+ * adjacent.
+ */
+.wordmark {
+  display: inline-flex; align-items: baseline; gap: .28em;
+  font-weight: 780;
+  font-size: 16px;
+  letter-spacing: -.045em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.wordmark-mark {
+  /* Sized and positioned in `em`, so it stays in proportion wherever the
+     wordmark is set larger. */
+  width: .30em; height: .30em; flex: none;
+  border-radius: .09em;
+  background: var(--accent);
+  /* Sat on the baseline it reads as a full stop, which is a different mark
+     with a different meaning. Lifted, it reads as part of the logotype. */
+  transform: translateY(-.06em);
+}
+
+/* Bigger where the name is the only thing on the row. */
+.wordmark.is-large { font-size: 22px; letter-spacing: -.05em; }
