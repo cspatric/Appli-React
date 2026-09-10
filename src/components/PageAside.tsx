@@ -81,9 +81,15 @@ export function PageAside({ title, steps, note }: Props) {
         {steps.map((step, index) => (
           <li key={step.title}>
             <span className="aside-step-number" aria-hidden="true">{index + 1}</span>
-            <span>
+            {/* The sentence on its own line under the bold half, not running
+                on after it. Four steps whose title and explanation share a
+                line is one paragraph with numbers in it, and the numbers are
+                the only thing telling a reader where one step ends. */}
+            <span className="aside-step-body">
               <b>{t(step.title, step.vars)}</b>
-              {step.detail && <> <span className="faint">{t(step.detail, step.vars)}</span></>}
+              {step.detail && (
+                <span className="faint aside-step-detail">{t(step.detail, step.vars)}</span>
+              )}
             </span>
           </li>
         ))}

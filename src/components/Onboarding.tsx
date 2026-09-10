@@ -479,19 +479,27 @@ export function Onboarding({ onDone }: Props) {
         {/* Lifted over the band's lower edge, which is what ties the two
             together into one object instead of a coloured strip above a form. */}
         <div className="onboarding-sheet">
-          <div className="onboarding-meter">
-            {/* One bar rather than a dot per step: the steps are a sequence, not
-                a menu, and dots invite clicking on one nobody has reached. */}
-            <div className="meter-track">
-              <span style={{ width: `${percent}%` }} />
+          {/* How far along, and what is being asked. Together and above the
+              fields because together is how they are read, and because the
+              stylesheet holds this whole block at the top of the step while
+              the fields scroll under it -- a question that scrolls out of
+              sight is one people answer from memory of the heading. */}
+          <div className="onboarding-head">
+            <div className="onboarding-meter">
+              {/* One bar rather than a dot per step: the steps are a sequence,
+                  not a menu, and dots invite clicking on one nobody has
+                  reached. */}
+              <div className="meter-track">
+                <span style={{ width: `${percent}%` }} />
+              </div>
+              <b className="meter-count">{percent}%</b>
             </div>
-            <b className="meter-count">{percent}%</b>
+
+            <h2>{t(`onboarding.${current.key}`)}</h2>
+            <p className="faint">{t(`onboarding.${current.key}.blurb`)}</p>
           </div>
 
           <section className="onboarding-step">
-            <h2>{t(`onboarding.${current.key}`)}</h2>
-            <p className="faint">{t(`onboarding.${current.key}.blurb`)}</p>
-
             {current.body}
           </section>
 
@@ -502,46 +510,52 @@ export function Onboarding({ onDone }: Props) {
           )}
         </div>
 
-        {/* Skipping one step is centred and quiet, the way the reference has it:
-            it is a real answer -- see this file's opening note -- but it is not
-            the one being offered. */}
-        <button
-          type="button"
-          className="onboarding-skip"
-          onClick={() => void advance(false)}
-          disabled={busy}
-        >
-          {t('onboarding.skipStep')}
-        </button>
-
-        <footer className="onboarding-foot">
+        {/* The three controls that leave this step, in one element so a phone
+            can dock them to the bottom of the window as a unit. On a desktop
+            the dock is `display: contents` and they go back to being separate
+            children of the layout grid -- see the stylesheet. */}
+        <div className="onboarding-dock">
+          {/* Skipping one step is centred and quiet, the way the reference has
+              it: it is a real answer -- see this file's opening note -- but it
+              is not the one being offered. */}
           <button
             type="button"
-            className="foot-back"
-            aria-label={t('onboarding.back')}
-            onClick={() => setStep(Math.max(0, step - 1))}
-            disabled={busy || step === 0}
-          >
-            <ArrowLeftIcon />
-          </button>
-
-          {/* The label is read out and searched for even though only the arrow
-              is drawn: an icon-only control with no name is a control that a
-              screen reader announces as "button". */}
-          <button
-            type="button"
-            className="foot-next"
-            aria-label={busy ? t('onboarding.saving') : last ? t('onboarding.finish') : t('onboarding.next')}
-            onClick={() => void advance(true)}
+            className="onboarding-skip"
+            onClick={() => void advance(false)}
             disabled={busy}
           >
-            {busy || last ? (
-              <span>{busy ? t('onboarding.saving') : t('onboarding.finish')}</span>
-            ) : (
-              <ArrowRightIcon />
-            )}
+            {t('onboarding.skipStep')}
           </button>
-        </footer>
+
+          <footer className="onboarding-foot">
+            <button
+              type="button"
+              className="foot-back"
+              aria-label={t('onboarding.back')}
+              onClick={() => setStep(Math.max(0, step - 1))}
+              disabled={busy || step === 0}
+            >
+              <ArrowLeftIcon />
+            </button>
+
+            {/* The label is read out and searched for even though only the
+                arrow is drawn: an icon-only control with no name is a control
+                that a screen reader announces as "button". */}
+            <button
+              type="button"
+              className="foot-next"
+              aria-label={busy ? t('onboarding.saving') : last ? t('onboarding.finish') : t('onboarding.next')}
+              onClick={() => void advance(true)}
+              disabled={busy}
+            >
+              {busy || last ? (
+                <span>{busy ? t('onboarding.saving') : t('onboarding.finish')}</span>
+              ) : (
+                <ArrowRightIcon />
+              )}
+            </button>
+          </footer>
+        </div>
       </div>
     </main>
   );

@@ -7,13 +7,19 @@
  * product — pick a layout, paste the vacancy, a model reads it, a credit is
  * spent once at the end.
  *
- * There is no support address here because there is not one to give. A line
- * inviting somebody to write to an inbox nobody reads is worse than no line.
+ * Below them, the address to write to when the four steps do not cover it. It
+ * is the last thing in the dialog rather than the first: somebody who opened
+ * "Ajuda" mostly wants to know how the thing works, and an support address at
+ * the top invites a message where reading two lines would have done.
  */
 import { useT } from '../i18n';
 import { Modal } from './Modal';
 
 const STEPS = ['one', 'two', 'three', 'four'] as const;
+
+/** Written out rather than translated: an address is the same in every
+ *  language, and a catalogue is the wrong place for one to go stale in. */
+const SUPPORT = 'patricsilva4cs@gmail.com';
 
 export function HelpDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -29,15 +35,28 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           {STEPS.map((step, index) => (
             <li key={step}>
               <span className="aside-step-number" aria-hidden="true">{index + 1}</span>
-              <span>
-                <b>{t(`generate.step.${step}`)}</b>{' '}
-                <span className="faint">{t(`generate.step.${step}.detail`)}</span>
+              {/* The sentence under the bold half, not running on after it.
+                  The same shape as `PageAside`, which draws these four in the
+                  column beside the generator: two places showing one list in
+                  two layouts is how they drift. */}
+              <span className="aside-step-body">
+                <b>{t(`generate.step.${step}`)}</b>
+                <span className="faint aside-step-detail">
+                  {t(`generate.step.${step}.detail`)}
+                </span>
               </span>
             </li>
           ))}
         </ol>
 
         <p className="faint aside-note">{t('generate.creditNote')}</p>
+
+        {/* A real `mailto:`, not the address as plain text. On a phone that is
+            the difference between one tap and copying an address by hand. */}
+        <p className="help-support">
+          {t('help.support')}{' '}
+          <a href={`mailto:${SUPPORT}`}>{SUPPORT}</a>
+        </p>
       </section>
     </Modal>
   );

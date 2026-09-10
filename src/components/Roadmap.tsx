@@ -12,6 +12,7 @@
 import type { RoadmapStep } from '../api/client';
 import { useT, type Translate } from '../i18n';
 import { PencilIcon } from './icons';
+import { RoadmapGraph } from './RoadmapGraph';
 
 interface Props {
   steps: RoadmapStep[];
@@ -103,7 +104,7 @@ export function Roadmap({ steps, onEdit }: Props) {
               {steps.map((step, index) => (
                 <tr key={`${step.skill}-${index}`}>
                   <td>{step.skill}</td>
-                  <td className="muted">{step.note || '—'}</td>
+                  <td className="muted">{step.note || t('common.notSet')}</td>
                   <td>
                     <span className={`pill ${step.learned ? 'ready' : 'running'}`}>
                       {t(step.learned ? 'roadmap.yes' : 'roadmap.no')}
@@ -119,25 +120,10 @@ export function Roadmap({ steps, onEdit }: Props) {
       <section className="card glass">
         <div className="card-head">
           <h2>{t('roadmap.path')}</h2>
-          <span className="faint">{t('roadmap.topDown')}</span>
+          <span className="faint">{t('roadmap.whatFollows')}</span>
         </div>
 
-        <ol className="path">
-          {steps.map((step, index) => (
-            <li className={`path-step${step.learned ? ' done' : ''}`} key={`${step.skill}-${index}`}>
-              <span className="path-mark" aria-hidden="true">
-                {step.learned ? '✓' : index + 1}
-              </span>
-              <div className="path-body">
-                <div className="path-title">{step.skill}</div>
-                {step.note && <div className="faint">{step.note}</div>}
-              </div>
-              <span className={`pill ${step.learned ? 'ready' : 'running'}`}>
-                {t(step.learned ? 'roadmap.learned' : 'roadmap.notLearned')}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <RoadmapGraph steps={steps} />
       </section>
     </div>
   );

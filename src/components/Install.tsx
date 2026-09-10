@@ -23,23 +23,23 @@ const DISMISSED = 'install-banner-dismissed';
 
 const STEPS: Record<Manual, string[]> = {
   ios: [
-    'Toque em Compartilhar na barra do Safari — o quadrado com a seta para cima.',
+    'Toque em Compartilhar na barra do Safari: o quadrado com a seta para cima.',
     'Role a lista e escolha “Adicionar à Tela de Início”.',
     'Confirme em “Adicionar”. O app aparece junto dos outros.',
   ],
   android: [
-    'Abra o menu do navegador — os três pontinhos no canto.',
+    'Abra o menu do navegador: os três pontinhos no canto.',
     'Escolha “Instalar app” ou “Adicionar à tela inicial”.',
     'Confirme. O app abre em tela cheia, sem a barra do navegador.',
   ],
   desktop: [
-    'Na barra de endereço, clique no ícone de instalar — uma tela com uma seta.',
+    'Na barra de endereço, clique no ícone de instalar: uma tela com uma seta.',
     'Se ele não estiver lá, abra o menu do navegador e procure “Instalar Appli”.',
     'Confirme em “Instalar”.',
   ],
 };
 
-const WHY = 'Instalado, ele abre em tela cheia, direto da tela inicial, e guarda o que já baixou — então abre rápido mesmo numa rede ruim.';
+const WHY = 'Instalado, ele abre em tela cheia, direto da tela inicial, e guarda o que já baixou, então abre rápido mesmo numa rede ruim.';
 
 function Steps({ manual, onClose }: { manual: Manual; onClose: () => void }) {
   return (

@@ -297,8 +297,8 @@ export function Account({
         </div>
 
         <dl className="info-grid">
-          <Row label={t('field.name')}>{name || '—'}</Row>
-          <Row label={t('field.email')}>{email || '—'}</Row>
+          <Row label={t('field.name')}>{name || t('common.notSet')}</Row>
+          <Row label={t('field.email')}>{email || t('common.notSet')}</Row>
           <Row label={t('account.creditsLabel')}>
             {credits.enabled ? (credits.balance ?? 0) : t('account.noMetering')}
           </Row>

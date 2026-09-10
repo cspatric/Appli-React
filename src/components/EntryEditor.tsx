@@ -98,7 +98,7 @@ export function EntryEditor({ labels, editor }: Props) {
                 <input
                   type="text"
                   value={entry.period}
-                  placeholder="mar 2025 – atual"
+                  placeholder="mar 2025 a atual"
                   onChange={(event) => update(index, { period: event.target.value })}
                 />
               </label>
