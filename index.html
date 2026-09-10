@@ -159,72 +159,16 @@
          The stylesheet already knows both palettes. What it cannot know before
          React mounts is which one this browser picked, because that lives in
          localStorage under the same key useTheme writes. So the attribute is
-         stamped here, synchronously, ahead of the body, and the ground colour
-         is repeated inline: the stylesheet is a separate request, and the
-         browser will happily paint the background before it arrives. -->
-    <script>
-      (function () {
-        var root = document.documentElement;
+         stamped by `theme-boot.js`, synchronously, ahead of the body, and the
+         ground colour comes from `boot.css` beside it.
 
-        try {
-          var choice = window.localStorage.getItem('theme');
+         Both are files and neither is inline, which is not a style preference:
+         the policy this page is served under is `script-src 'self'` and
+         `style-src 'self'`, and an inline block under it is a block that does
+         not run. These did not, for as long as the policy has existed. -->
+    <link rel="stylesheet" href="/boot.css" />
+    <script src="/theme-boot.js"></script>
 
-          // Only the two explicit choices. `system`, and a browser that refuses
-          // to remember anything, both leave the attribute off — which is
-          // exactly what the stylesheet's `prefers-color-scheme` block wants.
-          if (choice === 'light' || choice === 'dark') root.setAttribute('data-theme', choice);
-        } catch (error) {
-          // A private window throws on the read. A page that will not load
-          // because it could not remember a colour is a worse page.
-        }
-
-        var dark =
-          root.getAttribute('data-theme') === 'dark' ||
-          (!root.hasAttribute('data-theme') &&
-            !!window.matchMedia &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-        if (dark) root.setAttribute('data-boot', 'dark');
-
-        var strip = document.querySelector('meta[name="theme-color"]');
-        if (strip) strip.setAttribute('content', dark ? '#0a0a0b' : '#ffffff');
-      })();
-    </script>
-
-    <style>
-      /* The ground, and only the ground. Duplicated from styles.css on purpose:
-         these three declarations are what stands between the choice above and
-         a white flash, and they have to be here rather than one request away.
-         `data-boot` is set by the script and never by anything else. */
-      html { background: #ffffff; color-scheme: light; scrollbar-gutter: stable; }
-      /* The script above already resolves `system` and stamps the attribute.
-         This is the same answer reached without it — a belt for the braces, and
-         what paints if the script is ever moved or fails. */
-      @media (prefers-color-scheme: dark) {
-        html:not([data-theme='light']) { background: #0a0a0b; color-scheme: dark; }
-        html:not([data-theme='light']) .boot span {
-          border-color: rgba(255, 255, 255, .1); border-top-color: #8b5cf6;
-        }
-      }
-      html[data-boot='dark'] { background: #0a0a0b; color-scheme: dark; }
-      body { margin: 0; background: inherit; }
-
-      /* The same spinner React draws a moment later, at the same size in the
-         same place, so the handover is invisible: the ring does not jump, it
-         simply stops being this one. */
-      .boot { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; }
-      .boot span {
-        display: block; width: 30px; height: 30px; border-radius: 50%;
-        border: 2px solid rgba(26, 26, 46, .12); border-top-color: #7c3aed;
-        animation: boot-spin .7s linear infinite;
-      }
-      html[data-boot='dark'] .boot span {
-        border-color: rgba(255, 255, 255, .1); border-top-color: #8b5cf6;
-      }
-      @keyframes boot-spin { to { transform: rotate(360deg); } }
-      /* Slower rather than stopped: a still ring is not a wait, it is a bug. */
-      @media (prefers-reduced-motion: reduce) { .boot span { animation-duration: 2.4s; } }
-    </style>
   </head>
   <body>
     <!-- The spinner lives in the markup rather than being drawn by a script,
