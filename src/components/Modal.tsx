@@ -7,7 +7,9 @@
  * writing the twenty lines here.
  *
  * The page behind stays visible on purpose. What is being edited is a block of
- * the profile, and the rest of the profile is the context for it.
+ * the profile, and the rest of the profile is the context for it. It does not
+ * move, though: the popup is centred and fixed, and scrolling happens inside
+ * it -- see `.modal-body`.
  */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
@@ -16,6 +18,8 @@ import { useT } from '../i18n';
 interface Props {
   /** The dialog's accessible name; the heading itself is drawn by the form inside. */
   label: string;
+  /** A shape for the pane. `modal-sheet` sizes it to a page of A4. */
+  className?: string;
   /** With unsaved changes, closing asks first rather than throwing them away. */
   dirty?: boolean;
   onClose: () => void;
@@ -25,7 +29,7 @@ interface Props {
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ label, dirty = false, onClose, children }: Props) {
+export function Modal({ label, className = '', dirty = false, onClose, children }: Props) {
   const t = useT();
   const panel = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
@@ -87,7 +91,7 @@ export function Modal({ label, dirty = false, onClose, children }: Props) {
       }}
     >
       <div
-        className="modal"
+        className={`modal${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={label}
@@ -99,7 +103,13 @@ export function Modal({ label, dirty = false, onClose, children }: Props) {
           ×
         </button>
 
-        {children}
+        {/* The one thing in here that scrolls.
+            The pane used to be as tall as its contents and the *layer* behind
+            it scrolled, which meant a long form pushed the popup off the top
+            of the screen and moved the close button somewhere above the
+            window. The pane is fixed and centred now, capped at the height of
+            the viewport, and the form travels inside this box. */}
+        <div className="modal-body">{children}</div>
 
         {asking && (
           <div className="modal-guard" id={guardId}>

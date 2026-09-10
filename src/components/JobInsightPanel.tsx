@@ -57,7 +57,10 @@ function Pay({ insight, t, locale }: { insight: JobInsight; t: Translate; locale
   if (low <= 0 && high <= 0) return null;
 
   const range = low > 0 && high > 0 && high !== low
-    ? `${money(low, insight.pay_currency ?? '', locale)} – ${money(high, insight.pay_currency ?? '', locale)}`
+    ? t('insight.payRange', {
+        low: money(low, insight.pay_currency ?? '', locale),
+        high: money(high, insight.pay_currency ?? '', locale),
+      })
     : money(Math.max(low, high), insight.pay_currency ?? '', locale);
 
   return (

@@ -237,7 +237,10 @@ describe('sobre mim', () => {
 
     const added = screen.getAllByRole('textbox', { name: 'Idioma' }).at(-1)!;
     await user.type(added, 'Espanhol');
-    await user.selectOptions(screen.getAllByRole('combobox', { name: 'Nível' }).at(-1)!, 'A2');
+    // The level is a picker of this application's own now, not a native
+    // `select`: press it, then press the step.
+    await user.click(screen.getAllByRole('button', { name: /^Nível/ }).at(-1)!);
+    await user.click(screen.getByRole('option', { name: 'A2' }));
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(save).toHaveBeenCalled());
@@ -249,8 +252,8 @@ describe('sobre mim', () => {
   });
 
   it('keeps a level that is not one of the six CEFR steps', async () => {
-    // "Nativo" is true and is not CEFR. A `<select>` that does not offer it
-    // would silently rewrite it to A1 the first time anything else is saved.
+    // "Nativo" is true and is not CEFR. A picker that does not offer it would
+    // silently rewrite it to A1 the first time anything else is saved.
     withApi();
     const user = userEvent.setup();
 
@@ -258,8 +261,8 @@ describe('sobre mim', () => {
     const heading = await screen.findByRole('heading', { name: 'Meus idiomas' });
     await user.click(within(heading.closest('section')!).getByRole('button', { name: /Editar/ }));
 
-    const first = (await screen.findAllByRole('combobox', { name: 'Nível' }))[0]!;
-    expect(first).toHaveValue('Nativo');
+    const first = (await screen.findAllByRole('button', { name: /^Nível/ }))[0]!;
+    expect(first).toHaveTextContent('Nativo');
   });
 
   it('offers a section for each kind of record', async () => {
@@ -342,6 +345,11 @@ describe('sobre mim', () => {
 });
 
 describe('the password fields', () => {
+  // The sign-in form has its own address now: `/` is the front page, which is
+  // what a stranger should meet first. These tests are about the form, so they
+  // start where the form is.
+  beforeEach(() => window.history.pushState(null, '', '/login'));
+
   it('reveal what was typed, and say which way the toggle goes', async () => {
     withApi();
     vi.spyOn(api, 'session').mockResolvedValue(session({ enabled: true, authenticated: false }));
@@ -1092,6 +1100,48 @@ describe('choosing a layout', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/generate/4'));
   });
 
+  it('shows nothing when the address names a résumé this account cannot open', async () => {
+    // The report this holds shut: an address carrying somebody else's résumé
+    // id. The server refuses it — verified there too — and the page must not
+    // go on showing whatever it had. A failed open used to leave the previous
+    // document on screen, which on a shared machine is the leak the refusal
+    // was supposed to prevent.
+    withApi();
+    const asked = vi.spyOn(api, 'resume').mockRejectedValue(new ApiError(404, 'Resume not found.'));
+    window.history.pushState(null, '', '/generate/00dcf980-fc0b-47c8-b9fd-2b06368659df');
+    const user = userEvent.setup();
+
+    render(<App />);
+
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Baixar' })).not.toBeInTheDocument();
+    // And the layout picker is what a person gets instead of a dead page.
+    expect(await screen.findByRole('heading', { name: 'Escolha um modelo' })).toBeInTheDocument();
+    expect(user).toBeDefined();
+  });
+
+  it('leaves the address behind when the back button leaves the résumé', async () => {
+    // The bug this holds shut: back reset the state and left the id in the URL,
+    // and the effect that keeps the two in step read the URL as the truth and
+    // reopened the résumé. The page went back and bounced straight forward
+    // again, which is what "the back button sometimes does nothing" was.
+    withApi();
+    vi.spyOn(api, 'resume').mockResolvedValue(resume({ id: '4', job_posting: 'z'.repeat(60) }));
+    window.history.pushState(null, '', '/generate/4');
+    const user = userEvent.setup();
+
+    render(<App />);
+    await screen.findByDisplayValue('z'.repeat(60));
+
+    await user.click(await screen.findByRole('button', { name: 'Voltar' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/generate'));
+    // And it stays gone: a reopen would put the posting back a tick later.
+    expect(await screen.findByRole('heading', { name: 'Escolha um modelo' })).toBeInTheDocument();
+    await new Promise((settle) => setTimeout(settle, 60));
+    expect(screen.queryByDisplayValue('z'.repeat(60))).not.toBeInTheDocument();
+  });
+
   it('and opens straight from that address', async () => {
     withApi();
     const asked = vi.spyOn(api, 'resume').mockResolvedValue(resume({
@@ -1356,6 +1406,54 @@ describe('gerar currículo', () => {
     expect(missing.getByRole('button', { name: 'Adicionar ao roadmap' })).toBeInTheDocument();
   });
 
+  it('opens with the chance of getting through, and the questions to settle first', async () => {
+    // Both are read before the résumé itself. Somebody on this screen has a
+    // finished document and one question — is this worth sending — and the
+    // page used to open with the document instead of with the answer.
+    withApi();
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
+    vi.spyOn(api, 'resume').mockResolvedValue(resume());
+    const user = userEvent.setup();
+
+    render(<App />);
+    const form = await goToForm(user, 'Compacto');
+    await paste(user);
+    await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
+
+    const banner = (await screen.findByText('de chance de você passar para esta vaga')).closest('section')!;
+    // The whole sentence for a reader who is not looking at the layout: a
+    // figure and a fragment in two elements is read as two things.
+    expect(within(banner).getByText(/Você tem 62% de chance/)).toBeInTheDocument();
+    // The figure climbs to it, the way the ring under it does, so this waits
+    // the way that test waits — a second of animation behind a debounce and a
+    // generation.
+    await waitFor(() => expect(within(banner).getByText('62%')).toBeInTheDocument(), { timeout: 6000 });
+
+    const tips = within(screen.getByRole('heading', { name: 'Antes de enviar' }).closest('section')!);
+    expect(tips.getByRole('heading', { name: 'Vale me candidatar sem Kubernetes?' })).toBeInTheDocument();
+    expect(tips.getByText(/Diga que orquestra em Docker hoje/)).toBeInTheDocument();
+  }, 20000);
+
+  it('says nothing about the chance on a résumé generated before it was asked for', async () => {
+    // Zero is what an old record carries, and "0%" over somebody's application
+    // is the same absence reported as the worst possible answer.
+    withApi();
+    vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
+    vi.spyOn(api, 'resume').mockResolvedValue(
+      resume({ content: { ...resume().content, odds: 0, tips: [] } }),
+    );
+    const user = userEvent.setup();
+
+    render(<App />);
+    const form = await goToForm(user, 'Compacto');
+    await paste(user);
+    await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
+
+    await screen.findByRole('heading', { name: /O quanto isto responde/ });
+    expect(screen.queryByText(/de chance de você passar/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Antes de enviar' })).not.toBeInTheDocument();
+  });
+
   it('charts where the vacancy fits, above the page it is about', async () => {
     // The areas ride on the generation, not on the free posting reading that
     // precedes it: that one fires while somebody is still pasting an advert and
@@ -1613,6 +1711,11 @@ describe('gerar currículo', () => {
 });
 
 describe('signing in', () => {
+  // The sign-in form has its own address now: `/` is the front page, which is
+  // what a stranger should meet first. These tests are about the form, so they
+  // start where the form is.
+  beforeEach(() => window.history.pushState(null, '', '/login'));
+
   it('shows the gate when the server asks for one', async () => {
     withApi();
     vi.spyOn(api, 'session').mockResolvedValue(session({ enabled: true, authenticated: false }));
@@ -2429,9 +2532,10 @@ describe('the three languages', () => {
     const paste = screen.queryByRole('button', { name: /paste the posting text/i });
     if (paste) await user.click(paste);
 
-    const select = await screen.findByLabelText('Résumé language');
-    expect(within(select).getByText('Português')).toBeInTheDocument();
-    expect(within(select).getByText('English')).toBeInTheDocument();
-    expect(within(select).getByText('Español')).toBeInTheDocument();
+    await user.click(await screen.findByLabelText('Résumé language'));
+    const list = screen.getByRole('listbox');
+    expect(within(list).getByRole('option', { name: 'Português' })).toBeInTheDocument();
+    expect(within(list).getByRole('option', { name: 'English' })).toBeInTheDocument();
+    expect(within(list).getByRole('option', { name: 'Español' })).toBeInTheDocument();
   });
 });

@@ -35,10 +35,26 @@
  * **Nothing is drawn below three axes.** The model is asked for four to six;
  * fewer than three is not a shape, and a triangle assembled out of whatever
  * came back would look like a reading rather than the absence of one.
+ *
+ * **It draws itself when it is reached.** Both outlines grow out of the centre
+ * the first time the chart is scrolled to, the vacancy's a beat ahead of the
+ * profile's — so the thing a reader watches happen is the gap opening between
+ * them, which is the whole content of the chart. Not on mount: this sits below
+ * a résumé, so an animation that runs when the page loads has finished long
+ * before anybody has scrolled far enough to see it, which is the same as not
+ * having one.
+ *
+ * The growth is a fraction applied to the values, not a CSS `scale` on the
+ * polygons — the markers ride out along their axes with the outline instead of
+ * being scaled with it, and nothing has to know about `transform-box`.
+ * Somebody who asked for less motion gets the finished shape on the first
+ * frame; see `useInView` and `useCountUp`, which both answer that way.
  */
 import { useId, useState } from 'react';
 
 import type { CoverageArea } from '../api/client';
+import { useCountUp } from '../hooks/useCountUp';
+import { useInView } from '../hooks/useInView';
 import { useT } from '../i18n';
 
 /** The drawing's own box. The SVG scales; these are its internal units. */
@@ -51,6 +67,9 @@ const TOP = 10;
 
 /** Fewer than this is not a shape. See the docstring. */
 const MINIMUM_AXES = 3;
+
+/** How much of the growth has passed before the profile's outline starts. */
+const LAG = 0.25;
 
 interface Point {
   x: number;
@@ -74,12 +93,19 @@ export function CoverageRadar({ areas }: { areas: CoverageArea[] }) {
   const t = useT();
   const [hovered, setHovered] = useState<number | null>(null);
   const titleId = useId();
+  const [box, reached] = useInView<HTMLDivElement>();
+  // A fraction, borrowed from the counter: it eases to its target and jumps
+  // straight there for anybody who asked for less motion, which is exactly
+  // the behaviour this needs. Hundredths are finer than the 78px radius can
+  // show.
+  const grown = useCountUp(100, reached) / 100;
+  const profileGrown = Math.max(0, (grown - LAG) / (1 - LAG));
 
   if (areas.length < MINIMUM_AXES) return null;
 
   const total = areas.length;
-  const asked = areas.map((area, index) => at(index, total, area.required ?? 0));
-  const shown = areas.map((area, index) => at(index, total, area.covered ?? 0));
+  const asked = areas.map((area, index) => at(index, total, (area.required ?? 0) * grown));
+  const shown = areas.map((area, index) => at(index, total, (area.covered ?? 0) * profileGrown));
   const active = hovered === null ? null : areas[hovered];
 
   return (
@@ -87,7 +113,7 @@ export function CoverageRadar({ areas }: { areas: CoverageArea[] }) {
     // table. They answer different questions — "what shape is this" and "what
     // is the number" — and a reader going back and forth between them should
     // not have to scroll to do it.
-    <div className="coverage-split viz-root">
+    <div className="coverage-split viz-root" ref={box}>
       <section className="card glass coverage-panel">
         <h2>{t('insight.whereItFits')}</h2>
         {/* The numbers, readable. A radar answers what shape this is; a value
@@ -153,10 +179,27 @@ export function CoverageRadar({ areas }: { areas: CoverageArea[] }) {
           {/* Markers last, so they sit over both outlines, each with a ring of
               the surface colour so an overlap still reads as two marks. */}
           {asked.map((point, index) => (
-            <circle key={`asked-${index}`} className="radar-dot radar-asked" cx={point.x} cy={point.y} r={4} />
+            <circle
+              key={`asked-${index}`}
+              className="radar-dot radar-asked"
+              cx={point.x}
+              cy={point.y}
+              r={4}
+              // Faded in with the outline they belong to. Without this, every
+              // marker is stacked on the centre point for the first frames,
+              // which reads as a blot rather than as a chart arriving.
+              opacity={grown}
+            />
           ))}
           {shown.map((point, index) => (
-            <circle key={`shown-${index}`} className="radar-dot radar-shown" cx={point.x} cy={point.y} r={4} />
+            <circle
+              key={`shown-${index}`}
+              className="radar-dot radar-shown"
+              cx={point.x}
+              cy={point.y}
+              r={4}
+              opacity={profileGrown}
+            />
           ))}
 
           {/* The captions, and the hit targets under them: a 4px dot is not

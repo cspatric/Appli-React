@@ -53,6 +53,7 @@ function draw(empty: boolean, gen = generation()) {
       generation={gen}
       history={[]}
       onOpenResume={vi.fn()}
+      onLeaveResume={vi.fn()}
       compilerAvailable
       linkImportAvailable={false}
       onBuy={vi.fn()}

@@ -6,11 +6,17 @@
  * score is. The number counts up in step with it, because a filled ring beside
  * a static figure reads as decoration. Both stop at the same moment.
  *
+ * **It waits until it is on screen.** The ring used to fill on mount, and this
+ * card sits below a résumé: by the time anybody had scrolled to it the climb
+ * was long over, so the number was simply *there* and the animation might as
+ * well not have existed. It starts when the ring is reached instead.
+ *
  * `prefers-reduced-motion` gets the final state immediately. Somebody who has
  * asked for less movement is not asking for less information.
  */
 import { useEffect, useRef, useState } from 'react';
 
+import { useInView } from '../hooks/useInView';
 import { useT } from '../i18n';
 
 const SIZE = 168;
@@ -36,8 +42,14 @@ export function MatchRing({ score, summary }: Props) {
   const percent = target * 10;
   const [shown, setShown] = useState(0);
   const frame = useRef(0);
+  const [box, reached] = useInView<HTMLDivElement>();
 
   useEffect(() => {
+    // Nothing at all until somebody can see it. `useInView` answers true
+    // straight away where it cannot tell, and for anybody who asked for less
+    // motion — both of which want the number, not the wait.
+    if (!reached) return undefined;
+
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     if (still) {
@@ -49,7 +61,11 @@ export function MatchRing({ score, summary }: Props) {
     const started = performance.now();
 
     const step = (now: number) => {
-      const passed = Math.min(1, (now - started) / DURATION_MS);
+      // Clamped at both ends. `requestAnimationFrame` hands over the time the
+      // frame *began*, which can be earlier than the `performance.now()` read
+      // a moment before it was scheduled — a negative fraction, cubed, put a
+      // "-3%" on the screen for a frame.
+      const passed = Math.max(0, Math.min(1, (now - started) / DURATION_MS));
       // Eased out: the ring slows into its final position instead of stopping
       // dead, which is what makes it read as arriving somewhere.
       setShown(percent * (1 - (1 - passed) ** 3));
@@ -60,10 +76,10 @@ export function MatchRing({ score, summary }: Props) {
     frame.current = requestAnimationFrame(step);
 
     return () => cancelAnimationFrame(frame.current);
-  }, [percent]);
+  }, [percent, reached]);
 
   return (
-    <div className="match-ring">
+    <div className="match-ring" ref={box}>
       <svg
         width={SIZE}
         height={SIZE}

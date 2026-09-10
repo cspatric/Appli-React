@@ -56,6 +56,16 @@ interface Props {
   /** The postings already answered, shown under the layouts. */
   history: ResumeSummary[];
   onOpenResume: (id: string) => void;
+  /**
+   * Leaves the résumé that is on screen, address included.
+   *
+   * Resetting the state was not enough and could not be: the id is in the URL,
+   * and the effect in `App` that keeps the two in step reads the URL as the
+   * truth — so a reset with the address untouched was read as "the page has
+   * lost the résumé the address names" and reopened it. That is what made the
+   * back button look like it worked and then bounce.
+   */
+  onLeaveResume: () => void;
   /** Whether this server can make a PDF at all; the example needs one. */
   compilerAvailable: boolean;
   /**
@@ -83,6 +93,7 @@ export function Generate({
   generation,
   history,
   onOpenResume,
+  onLeaveResume,
   compilerAvailable,
   linkImportAvailable,
   onAddToRoadmap,
@@ -208,6 +219,10 @@ export function Generate({
   // A new posting deserves a new reading, and the old panel must not linger
   // beside it.
   const restart = useCallback(() => {
+    // The address first, for the reason in `onLeaveResume`. Both happen in one
+    // event handler, so React commits them together and the sync effect never
+    // sees a half-left résumé.
+    onLeaveResume();
     setPosting('');
     setLink('');
     setPast(null);
@@ -216,7 +231,7 @@ export function Generate({
     forgetImport();
     generation.reset();
     setStep('model');
-  }, [forget, forgetImport, generation]);
+  }, [forget, forgetImport, generation, onLeaveResume]);
 
   /** Straight to the text box, for a board that will not open. */
   const pasteInstead = useCallback(() => {

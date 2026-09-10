@@ -104,6 +104,11 @@ export function useGeneration(onFinished?: () => void): Generation {
         const detail = await api.resume(id, language);
 
         if (detail.status !== 'ready') {
+          // Cleared, not left: whatever was on screen belongs to the last
+          // thing that opened, and the reason this one did not open may be
+          // that it is not this account's to see. A failed open must never
+          // read as "carry on showing the previous document".
+          setResume(null);
           setPhase('error');
           setError(detail.error ?? 'This resume never finished.');
           return;
@@ -113,6 +118,7 @@ export function useGeneration(onFinished?: () => void): Generation {
         setPhase('done');
         setMessage('');
       } catch (failure) {
+        setResume(null);
         setPhase('error');
         setError(failure instanceof Error ? failure.message : 'Could not open it.');
       }

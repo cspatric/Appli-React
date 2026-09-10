@@ -36,27 +36,22 @@ export function TemplateExample({ code, name, possible, onClose }: Props) {
   // as a bug in the product.
   const source = api.templateExampleUrl(code, locale);
 
+  // The page and nothing else. The pane used to be the standard popup — a
+  // wide rectangle with a card in it — which meant an A4 page was drawn
+  // small in the middle of a square with a heading, a note and a footnote
+  // around it. All four were explaining a picture that explains itself, and
+  // they were what stopped the picture from being big.
   return (
-    <Modal label={t('generate.example', { name })} onClose={onClose}>
-      <section className="card glass">
-        <div className="card-head">
-          <h2>{name}</h2>
-          <span className="faint">{t('generate.exampleNote')}</span>
-        </div>
-
-        {possible ? (
-          <>
-            <div className="example-sheet">
-              <img src={source} alt={t('generate.example', { name })} />
-            </div>
-            <p className="faint" style={{ marginTop: 12 }}>
-              {t('generate.exampleFootnote')}
-            </p>
-          </>
-        ) : (
-          <p className="notice">{t('generate.noExample')}</p>
-        )}
-      </section>
+    <Modal
+      className={possible ? 'modal-sheet' : ''}
+      label={t('generate.example', { name })}
+      onClose={onClose}
+    >
+      {possible ? (
+        <img className="example-page" src={source} alt={t('generate.example', { name })} />
+      ) : (
+        <p className="notice">{t('generate.noExample')}</p>
+      )}
     </Modal>
   );
 }

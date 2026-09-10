@@ -27,6 +27,8 @@ import { api, type ResumeDetail } from '../api/client';
 import { DownloadIcon } from './icons';
 import { CoverageRadar } from './CoverageRadar';
 import { MatchRing } from './MatchRing';
+import { OddsBanner } from './OddsBanner';
+import { ResumeTips } from './ResumeTips';
 /**
  * Loaded when a finished resume is on screen, and not before.
  *
@@ -65,6 +67,13 @@ export function ResumeResult({ resume, onAddToRoadmap }: Props) {
 
   return (
     <div className="grid">
+      {/* Read before the page itself, in this order: what the chances are,
+          what to do about them, where the fit is, and then the document. The
+          résumé is the thing somebody came for, but it is also the thing they
+          already know the contents of — they wrote the profile it is made of. */}
+      <OddsBanner odds={content.odds ?? 0} />
+      <ResumeTips tips={content.tips ?? []} />
+
       {/* Its own two cards, above the page they are about — not panels inside
           the résumé's card. They are a reading of this document, not part of
           its chrome, and nesting a card in a card made them look like a
