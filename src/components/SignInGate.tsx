@@ -69,7 +69,7 @@ interface Props {
    */
   initial?: Mode;
   /** Back to the landing page. Absent when there is nowhere to go back to. */
-  onBack?: () => void;
+
 }
 
 function providerMark(name: string) {
@@ -79,7 +79,7 @@ function providerMark(name: string) {
   return <KeyMark />;
 }
 
-export function SignInGate({ providers = [], onSignedIn, initial = 'in', onBack }: Props) {
+export function SignInGate({ providers = [], onSignedIn, initial = 'in' }: Props) {
   // The generated type marks `providers` optional because the field carries a
   // default on the server. That is the contract telling the truth, so the
   // default lives here rather than being asserted away.
@@ -167,23 +167,6 @@ export function SignInGate({ providers = [], onSignedIn, initial = 'in', onBack 
 
   return (
     <main className="gate-wrap">
-      {/* The way back to the page that sent them here. Absent when this screen
-          is the whole application -- a back button to nowhere is worse than
-          none. */}
-      {onBack && (
-        <button type="button" className="ghost small gate-back" onClick={onBack}>
-          {t('gate.back')}
-        </button>
-      )}
-
-      {/* The language, on the one screen where somebody may not yet read the
-          one this guessed. The application has this in its preferences menu;
-          before signing in there is no menu, and a wrong guess with no way to
-          disagree with it is the worst place for one. */}
-      <LocalePicker className="gate-locale" />
-
-      <ThemeToggle className="gate-theme" />
-
       {/* The modifier drives every transform below, so the two panels can never
           disagree about which door is open. */}
       <div className={`gate-split${registering ? ' registering' : ''}`}>
@@ -296,6 +279,21 @@ export function SignInGate({ providers = [], onSignedIn, initial = 'in', onBack 
                 {t('gate.forgot.back')}
               </button>
             )}
+
+            {/* Language and theme, at the foot of the form rather than pinned
+                to the corners of the screen.
+
+                The language belongs on this screen at all because it is the one
+                place somebody may not yet read the language this guessed, and
+                before signing in there is no preferences menu to hold it. What
+                it did not need was two floating controls over a split panel,
+                which on a phone landed on top of the panel they were floating
+                over. Here they are the last row of the form: after the thing
+                somebody came to do, and after the way out of it. */}
+            <div className="gate-preferences">
+              <ThemeToggle />
+              <LocalePicker />
+            </div>
           </form>
           )}
         </section>

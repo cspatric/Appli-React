@@ -23,7 +23,6 @@ extend({
     'landing.nav.plans': 'Preços',
     'landing.signIn': 'Entrar',
     'landing.register': 'Criar conta',
-    'gate.back': 'Voltar',
 
     // --- 1. What this is ---------------------------------------------------
     'landing.eyebrow': 'Um currículo por vaga, não um currículo para todas',
@@ -214,7 +213,11 @@ extend({
     'grade.failed.scanned':
       'Esse PDF é uma imagem da página, e não texto. Provavelmente veio de um '
       + 'escâner ou de uma foto. Exporte direto do editor e eu consigo ler.',
-    'grade.failed.broken': 'Não consegui abrir esse PDF. Ele pode estar protegido por senha.',
+    'grade.failed.locked':
+      'Esse PDF está protegido por senha. Remova a proteção e tente de novo.',
+    'grade.failed.broken':
+      'Não consegui ler esse PDF. Exporte-o de novo pelo editor, ou tente por outro '
+      + 'navegador se o seu for antigo.',
     'grade.band.strong': 'Bom currículo',
     'grade.band.fair': 'Dá para melhorar',
     'grade.band.weak': 'Precisa de trabalho',
@@ -294,7 +297,6 @@ extend({
     'landing.nav.plans': 'Pricing',
     'landing.signIn': 'Sign in',
     'landing.register': 'Create account',
-    'gate.back': 'Back',
 
     'landing.eyebrow': 'One résumé per job, not one résumé for all of them',
     'landing.title': 'The right résumé for the job you actually want',
@@ -473,7 +475,10 @@ extend({
     'grade.failed.scanned':
       'That PDF is a picture of a page rather than text. Probably from a scanner or a '
       + 'photo. Export it straight from the editor and I can read it.',
-    'grade.failed.broken': 'I could not open that PDF. It may be password protected.',
+    'grade.failed.locked': 'That PDF is password protected. Remove the password and try again.',
+    'grade.failed.broken':
+      'I could not read that PDF. Export it again from your editor, or try another '
+      + 'browser if yours is an old one.',
     'grade.band.strong': 'Strong résumé',
     'grade.band.fair': 'Room to improve',
     'grade.band.weak': 'Needs work',
@@ -552,7 +557,6 @@ extend({
     'landing.nav.plans': 'Precios',
     'landing.signIn': 'Entrar',
     'landing.register': 'Crear cuenta',
-    'gate.back': 'Volver',
 
     'landing.eyebrow': 'Un currículum por vacante, no uno para todas',
     'landing.title': 'El currículum correcto para la vacante que quieres',
@@ -730,7 +734,11 @@ extend({
     'grade.failed.scanned':
       'Ese PDF es una imagen de la página, y no texto. Probablemente de un escáner o '
       + 'de una foto. Expórtalo desde el editor y podré leerlo.',
-    'grade.failed.broken': 'No pude abrir ese PDF. Puede estar protegido con contraseña.',
+    'grade.failed.locked':
+      'Ese PDF está protegido con contraseña. Quita la protección e inténtalo de nuevo.',
+    'grade.failed.broken':
+      'No pude leer ese PDF. Expórtalo de nuevo desde tu editor, o prueba con otro '
+      + 'navegador si el tuyo es antiguo.',
     'grade.band.strong': 'Buen currículum',
     'grade.band.fair': 'Se puede mejorar',
     'grade.band.weak': 'Necesita trabajo',

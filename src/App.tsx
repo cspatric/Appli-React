@@ -390,7 +390,6 @@ function Shell() {
         // the button that said "create an account" leads to a form for creating
         // one and not to a password field nobody has a password for yet.
         initial={path === REGISTER ? 'up' : 'in'}
-        onBack={() => go(LANDING)}
         onSignedIn={(created) => {
           // Only a brand new account meets the opening questions. This used to
           // key off `session.needsOnboarding`, and that was wrong in the way

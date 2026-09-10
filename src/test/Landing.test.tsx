@@ -45,14 +45,22 @@ describe('the front page', () => {
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 
-  it('offers both doors in the bar', async () => {
+  it('offers one door in the bar, and the other in the footer', async () => {
+    // The bar used to carry both. Two small buttons in the same corner, next
+    // to a wordmark and two preference controls, is the row that overflowed a
+    // phone -- so the bar keeps the one the page is written for and "Entrar"
+    // stays in the footer, where somebody who already has an account is
+    // perfectly able to look for it.
     withApi();
 
     render(<App />);
     const bar = await screen.findByRole('banner');
 
-    expect(within(bar).getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
-    expect(within(bar).getByRole('button', { name: 'Criar conta' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Começar agora' })).toBeInTheDocument();
+    expect(within(bar).queryByRole('button', { name: 'Entrar' })).not.toBeInTheDocument();
+
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
   });
 
   it('and signing in goes to the sign-in form, at its own address', async () => {
@@ -60,8 +68,8 @@ describe('the front page', () => {
     const user = userEvent.setup();
 
     render(<App />);
-    const bar = await screen.findByRole('banner');
-    await user.click(within(bar).getByRole('button', { name: 'Entrar' }));
+    const footer = await screen.findByRole('contentinfo');
+    await user.click(within(footer).getByRole('button', { name: 'Entrar' }));
 
     // Not immediately: a door holds the boot spinner for a beat, so the form
     // arrives as something that loaded rather than as a flicker.
@@ -70,30 +78,19 @@ describe('the front page', () => {
     expect(screen.getByLabelText('Senha')).toBeInTheDocument();
   });
 
-  it('while creating an account opens the form that asks for a name', async () => {
-    // The two buttons have to mean different things: "create an account"
-    // leading to a form asking for a password nobody has yet is the kind of
-    // small wrongness that makes somebody close the tab.
+  it('while the bar button opens the form that asks for a name', async () => {
+    // The two doors have to mean different things: the one on the bar leading
+    // to a form asking for a password nobody has yet is the kind of small
+    // wrongness that makes somebody close the tab.
     withApi();
     const user = userEvent.setup();
 
     render(<App />);
     const bar = await screen.findByRole('banner');
-    await user.click(within(bar).getByRole('button', { name: 'Criar conta' }));
+    await user.click(within(bar).getByRole('button', { name: 'Começar agora' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/register'));
     expect(await screen.findByLabelText('Nome')).toBeInTheDocument();
-  });
-
-  it('and there is a way back from the form to the page', async () => {
-    withApi();
-    const user = userEvent.setup();
-    window.history.pushState(null, '', '/register');
-
-    render(<App />);
-    await user.click(await screen.findByRole('button', { name: 'Voltar' }));
-
-    expect(window.location.pathname).toBe('/');
   });
 
   it('shows the plans the server actually sells', async () => {
@@ -327,7 +324,7 @@ describe('the words', () => {
     'landing.final.maths',
     'landing.ats.badge', 'landing.ats.eyebrow', 'landing.ats.title', 'landing.ats.sub',
     'landing.ats.reads', 'landing.ats.cannot',
-    'landing.signIn', 'landing.register', 'gate.back',
+    'landing.signIn', 'landing.register',
     'landing.eyebrow', 'landing.title', 'landing.lead',
     'landing.cta.start', 'landing.cta.grade', 'landing.art.match',
     'landing.how.title', 'landing.how.sub',
@@ -349,7 +346,7 @@ describe('the words', () => {
       [`landing.ats.${one}`, `landing.ats.${one}.detail`]),
     ...['backend', 'data', 'design', 'success'].map((one) => `landing.abroad.${one}`),
     ...['us', 'eu', 'remote'].map((one) => `landing.abroad.where.${one}`),
-    ...['type', 'size', 'scanned', 'broken'].map((reason) => `grade.failed.${reason}`),
+    ...['type', 'size', 'scanned', 'locked', 'broken'].map((reason) => `grade.failed.${reason}`),
     'grade.reading', 'grade.reading.note', 'grade.invite',
     ...['strong', 'fair', 'weak'].map((band) => `grade.band.${band}`),
   ];

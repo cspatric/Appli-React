@@ -229,12 +229,18 @@ export function Landing({ onSignIn, onRegister }: Props) {
           <LocalePicker />
         </div>
 
+        {/* One door, not two.
+            
+            The bar carried "Entrar" and "Criar conta" side by side, which on a
+            phone is two small buttons competing for the same corner and, next
+            to a wordmark and two preference controls, the row that made the bar
+            overflow. Signing in is not lost: the form this opens swaps to it
+            with the link under it, which is one press further for the people
+            who already have an account and one press fewer for everybody the
+            page is written for. */}
         <div className="landing-actions">
-          <button type="button" className="ghost" onClick={() => leave(onSignIn)}>
-            {t('landing.signIn')}
-          </button>
           <button type="button" className="primary" onClick={() => leave(onRegister)}>
-            {t('landing.register')}
+            {t('landing.cta.start')}
           </button>
         </div>
       </header>

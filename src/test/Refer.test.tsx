@@ -117,7 +117,7 @@ describe('the referral code, from a link to a sign-up', () => {
 
     render(<App />);
     const bar = await screen.findByRole('banner');
-    await user.click(within(bar).getByRole('button', { name: 'Criar conta' }));
+    await user.click(within(bar).getByRole('button', { name: 'Começar agora' }));
     await user.type(await screen.findByLabelText('E-mail'), 'novo@x.com');
     await user.type(screen.getByLabelText('Senha'), 'senha-secreta');
     await user.click(screen.getByRole('button', { name: 'Criar conta' }));
@@ -136,7 +136,7 @@ describe('the referral code, from a link to a sign-up', () => {
 
     render(<App />);
     const bar = await screen.findByRole('banner');
-    await user.click(within(bar).getByRole('button', { name: 'Criar conta' }));
+    await user.click(within(bar).getByRole('button', { name: 'Começar agora' }));
 
     expect(await screen.findByText(/convidado/i)).toBeInTheDocument();
   });
