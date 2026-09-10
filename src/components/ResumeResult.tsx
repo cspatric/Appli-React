@@ -131,7 +131,11 @@ export function ResumeResult({ resume, onAddToRoadmap }: Props) {
               and the paragraph explaining what the number is not were both in
               here, which made the left half of this row three things while the
               right half was one. */}
-          <MatchRing score={content.match_score ?? 0} summary={content.match_summary ?? ''} />
+          <MatchRing
+            score={content.match_score ?? 0}
+            summary={content.match_summary ?? ''}
+            parts={content.match_parts ?? []}
+          />
         </section>
       )}
 

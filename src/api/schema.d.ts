@@ -2819,6 +2819,33 @@ export interface components {
             version: string;
         };
         /**
+         * MatchPart
+         * @description One of the four things the headline match is weighed out of.
+         *
+         *     The score on its own was a number with no handle -- 30% says how far away
+         *     without saying from what, or which part of it is worth doing something
+         *     about. Split, the same evidence says the skills are there and the seniority
+         *     is short, which is a different message.
+         */
+        MatchPart: {
+            /**
+             * Note
+             * @description At most a dozen words on why that number.
+             * @default
+             */
+            note: string;
+            /**
+             * Part
+             * @description `skills`, `experience`, `profile` or `edge`.
+             */
+            part: string;
+            /**
+             * Score
+             * @description 0 to 10 for that part alone.
+             */
+            score: number;
+        };
+        /**
          * PasswordChangeRequest
          * @description A new password for the signed-in account.
          *
@@ -3328,6 +3355,11 @@ export interface components {
              */
             gaps?: components["schemas"]["SkillGap"][];
             /**
+             * Match Parts
+             * @description The four parts `match_score` is weighed out of: skills, experience, profile and the posting's own nice-to-haves. The weights live on the server and are not equal -- what somebody can change decides most of the number, and the nice-to-haves move it least. Empty on a résumé generated before this existed, where `match_score` is the number the model gave.
+             */
+            match_parts?: components["schemas"]["MatchPart"][];
+            /**
              * Match Score
              * @description How the profile fits this posting, 0 to 10. It used to come back from the cheap posting reading; it is decided by the generation now, because judging a candidate needs their profile in the prompt and that call runs for free on every keystroke of a pasted advert.
              * @default 0
@@ -3715,6 +3747,12 @@ export interface components {
          *     learning for *this* profile — what it builds on and what it opens.
          */
         SkillGap: {
+            /**
+             * Kind
+             * @description What kind of thing it is, which decides whether a roadmap can honestly offer a step for it. `skill` can be learned and shown; `credential` is a certification or a degree, earned on somebody else's schedule; `exposure` is time or a setting -- years of seniority, an industry, "startup experience". Defaults to `skill`, which is the forgiving direction: a skill drawn as a credential is something somebody could have done and was told not to bother with.
+             * @default skill
+             */
+            kind: string;
             /** Skill */
             skill: string;
             /**

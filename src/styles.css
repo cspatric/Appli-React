@@ -1165,6 +1165,53 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
   border: 3.5px solid transparent; border-right-color: rgba(124, 58, 237, .7);
 }
 .rail-note.static { position: static; opacity: 1; margin-bottom: 8px; }
+/* The other end of a note, pinned on the page at the line it is about. Hidden
+   where the rail is drawn: there the arrow already says it, and a number on
+   the page as well would be the same connection made twice. */
+.page-pin {
+  position: absolute; left: -11px; z-index: 2; display: none;
+  width: 22px; height: 22px; padding: 0;
+  background: var(--accent); color: #fff;
+  border: 2px solid var(--ground); border-radius: 50%;
+  font-size: 11px; font-weight: 700; line-height: 1;
+  box-shadow: 0 2px 8px rgba(76, 29, 149, .3);
+}
+.page-pin.linked {
+  background: var(--accent-strong);
+  box-shadow: 0 0 0 6px var(--accent-wash), 0 2px 8px rgba(76, 29, 149, .3);
+}
+.reader-pages { position: relative; }
+
+/* The number on the card, matching the pin. */
+.rail-head { display: flex; align-items: center; gap: 7px; }
+.rail-index {
+  display: inline-grid; place-items: center; flex: none;
+  width: 19px; height: 19px;
+  background: var(--accent-wash); color: var(--accent-strong);
+  border-radius: 50%; font-size: 11px; font-weight: 700;
+}
+/* The line from the résumé the note is about, quoted. On a phone this is the
+   half of the link that needs no tapping. */
+.rail-quote {
+  margin-top: 6px; padding-left: 9px;
+  border-left: 2px solid var(--accent-wash);
+  font-style: italic; color: var(--ink-faint); font-size: 12px;
+}
+.rail-goto { margin-top: 9px; }
+.rail-note.linked {
+  opacity: 1; background: var(--accent-wash); border-color: rgba(124, 58, 237, .38);
+}
+
+/* The browser's own viewer, where ours could not draw. Tall enough to be a
+   page rather than a strip, and the file is offered under it for the browsers
+   that will not draw it either. */
+.page-frame {
+  display: block; width: 100%; height: min(78dvh, 900px);
+  border: 1px solid var(--pane-edge-soft); border-radius: 6px;
+  background: #fff;
+}
+.page-frame-note { margin-top: 8px; font-size: 12.5px; }
+
 .reader-notes { display: none; }
 .reader-notes.shown { display: block; margin-top: 14px; }
 .reader-notes h3 { margin-bottom: 8px; color: var(--ink-faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
@@ -1177,6 +1224,9 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
   .page-stack { justify-items: center; }
   .page-canvas { width: 100% !important; }
   .page-skeleton { width: 100%; }
+  /* The pins come out where the rail goes away: below this width the notes are
+     cards under the page, and the number is what ties one to the other. */
+  .page-pin { display: grid; place-items: center; left: 4px; }
 }
 
 /* --- The match, as a ring --- */
@@ -1197,6 +1247,42 @@ button.destructive:disabled { background: rgba(244, 63, 94, .3); color: rgba(255
 .ring-middle b.fair { color: #8a5a06; }
 .ring-middle b.poor { color: #a5122e; }
 .ring-note { font-size: 13px; text-align: center; max-width: 30ch; margin-top: 10px; }
+
+/* The four the headline is made of, under it.
+   
+   A row that wraps to two on a phone rather than a scroller: there are exactly
+   four and they are read as a set, so a fifth hidden off the edge would be a
+   set with a piece missing. */
+.match-parts {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 22px;
+  list-style: none; margin: 18px 0 0; padding: 16px 0 0;
+  border-top: 1px solid var(--glass-hairline);
+  width: 100%;
+}
+.match-part {
+  position: relative;
+  display: grid; justify-items: center; gap: 2px;
+  width: 96px; text-align: center;
+}
+/* The number sits in the middle of its own ring. `grid` stacks the two by
+   putting both in the first cell rather than by taking the svg out of flow,
+   which would leave the caption climbing into it. */
+.match-part svg { grid-area: 1 / 1; }
+.match-part b {
+  grid-area: 1 / 1; align-self: center;
+  font-size: 17px; font-weight: 700; letter-spacing: -.02em;
+}
+.match-part b.good { color: var(--ok-ink); }
+.match-part b.fair { color: var(--warn-ink); }
+.match-part b.poor { color: var(--danger-ink); }
+.match-part-name { font-size: 12px; font-weight: 600; margin-top: 4px; }
+.match-part-note { font-size: 11px; line-height: 1.35; }
+
+@media (max-width: 560px) {
+  .match-parts { gap: 14px 12px; }
+  .match-part { width: 78px; }
+  .match-part-note { display: none; }
+}
 
 /* --- What is missing --- */
 
