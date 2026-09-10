@@ -16,6 +16,13 @@
  * photograph of a page has no text layer, so the parse succeeds and returns
  * nothing. Scored, it would come out at zero and read as an insult. It is
  * detected and named instead.
+ *
+ * **A failure says what actually happened.** Every way this could fail used to
+ * land on one message: "it may be password protected". That is one specific
+ * guess presented as the answer, and it was wrong for every case but one — a
+ * reader with an unprotected file was told to remove a password that is not
+ * there. pdf.js names an encrypted file (`PasswordException`), so that case is
+ * told apart and everything else gets a sentence that does not invent a cause.
  */
 import { useCallback, useRef, useState } from 'react';
 
@@ -33,10 +40,42 @@ type State =
   | { phase: 'idle' }
   | { phase: 'reading' }
   | { phase: 'done'; report: Report }
-  | { phase: 'failed'; reason: 'type' | 'size' | 'scanned' | 'broken' };
+  | { phase: 'failed'; reason: 'type' | 'size' | 'scanned' | 'locked' | 'broken' };
+
+/**
+ * `Promise.withResolvers`, where the browser does not have it yet.
+ *
+ * pdf.js 6 calls this, and it is newer than a lot of phones: Safari shipped it
+ * in 17.4, so every iOS below that threw `undefined is not a function` on the
+ * first parse. Which arrived here as a rejected promise with no type, was
+ * caught, and was reported as a file that might be password protected — for
+ * every file, on every one of those phones.
+ *
+ * Six lines rather than a polyfill dependency, installed only when it is
+ * missing, and only on the path that needs it.
+ */
+function ensureWithResolvers(): void {
+  const target = Promise as unknown as { withResolvers?: unknown };
+
+  if (typeof target.withResolvers === 'function') return;
+
+  target.withResolvers = function withResolvers<T>() {
+    let resolve!: (value: T | PromiseLike<T>) => void;
+    let reject!: (reason?: unknown) => void;
+    const promise = new Promise<T>((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+
+    return { promise, resolve, reject };
+  };
+}
 
 /** Every page's text, joined. */
 async function textOf(file: File): Promise<{ text: string; pages: number }> {
+  // Before the import, not after: the module calls it while evaluating.
+  ensureWithResolvers();
+
   // Imported here so the landing page does not carry the parser for the
   // visitors who never drop a file on it.
   const pdfjs = await import('pdfjs-dist');
@@ -96,10 +135,21 @@ export function ResumeGrader({ onStart }: { onStart?: () => void }) {
       }
 
       setState({ phase: 'done', report: grade(text, pages) });
-    } catch {
-      // Whatever pdf.js could not do with it. The distinction between an
-      // encrypted file and a corrupt one is not one the reader can act on.
-      setState({ phase: 'failed', reason: 'broken' });
+    } catch (failure) {
+      // An encrypted file is the one cause the reader can actually do
+      // something about, and pdf.js names it. Everything else -- a corrupt
+      // file, a browser missing something the parser needs -- gets a sentence
+      // that does not pretend to know which.
+      const named = (failure as { name?: string } | null)?.name;
+
+      // Logged, because the alternative is what this replaced: a wrong
+      // explanation on screen and nothing anywhere to say what really broke.
+      console.error('Could not read the dropped PDF', failure);
+
+      setState({
+        phase: 'failed',
+        reason: named === 'PasswordException' ? 'locked' : 'broken',
+      });
     }
   }, []);
 
