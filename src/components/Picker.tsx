@@ -19,6 +19,14 @@
  * no search, no virtualisation and no multiple selection here, because none of
  * the places that use it have enough options to need one, and each of those
  * would be a way for this to get subtly wrong.
+ *
+ * **It opens upward when there is no room below.** The list is absolutely
+ * positioned under the button, which is right until the button is near the
+ * bottom of the screen — the language picker on the onboarding, on a phone,
+ * where the list opened downward into the fold and the options simply could
+ * not be reached. Measured at the moment of opening rather than guessed from
+ * a breakpoint: what decides it is the distance to the bottom of the viewport,
+ * and a keyboard coming up changes that without the width changing at all.
  */
 import {
   useCallback,
@@ -64,6 +72,10 @@ export function Picker({
   placeholder = '',
 }: Props) {
   const [open, setOpen] = useState(false);
+  //: Which way the list opens. Recomputed every time it opens, never guessed
+  //: from a media query: the same control is near the bottom on one screen and
+  //: nowhere near it on the next.
+  const [up, setUp] = useState(false);
   //: Which option the keyboard is on. Not the same as the chosen one: moving
   //: through the list must not change the value until it is committed.
   const [cursor, setCursor] = useState(0);
@@ -80,6 +92,22 @@ export function Picker({
 
   const show = useCallback(() => {
     setCursor(Math.max(0, options.findIndex((option) => option.value === value)));
+
+    // What the list will want, capped the way the stylesheet caps it, plus the
+    // 6px it sits off the button. Measuring the rendered list instead would
+    // mean opening it downward first and correcting after, which is a visible
+    // jump.
+    const wanted = Math.min(options.length * 36 + 10, 264) + 6;
+    const box = button.current?.getBoundingClientRect();
+
+    if (box) {
+      const below = window.innerHeight - box.bottom;
+      // Only flip when going up is actually better. A control with no room on
+      // either side stays downward, which is the direction people expect and
+      // the one the list can scroll in.
+      setUp(below < wanted && box.top > below);
+    }
+
     setOpen(true);
   }, [options, value]);
 
@@ -176,7 +204,13 @@ export function Picker({
       </button>
 
       {open && (
-        <div className="picker-list" role="listbox" id={listId} aria-label={label} ref={list}>
+        <div
+          className={`picker-list${up ? ' is-up' : ''}`}
+          role="listbox"
+          id={listId}
+          aria-label={label}
+          ref={list}
+        >
           {options.map((option, index) => (
             <button
               key={option.value}
