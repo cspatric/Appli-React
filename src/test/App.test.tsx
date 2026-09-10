@@ -1536,10 +1536,13 @@ describe('gerar currículo', () => {
     expect(screen.getByText(/O PDF aparece aqui, nesta página/)).toBeInTheDocument();
   });
 
-  it('says so, with the file, when the pages cannot be drawn', async () => {
+  it("hands the page to the browser's own viewer when it cannot draw it", async () => {
     // jsdom has no canvas, so the reader takes exactly the path a browser that
-    // cannot render a PDF takes — which is the branch worth asserting here: the
-    // resume exists either way, and a blank rectangle is the least useful answer.
+    // cannot render a PDF takes — an old WebKit that will not start a module
+    // worker, a phone that refuses the canvas. It used to be a sentence and a
+    // download link, which is a dead end: somebody who cannot see their résumé
+    // does not care whose fault it is. An iframe of the same file is ugly and
+    // it works.
     withApi();
     vi.spyOn(api, 'generate').mockResolvedValue({ id: '1', status: 'ready', error: null });
     vi.spyOn(api, 'resume').mockResolvedValue(resume());
@@ -1550,9 +1553,12 @@ describe('gerar currículo', () => {
     await paste(user);
     await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
 
-    expect(await screen.findByText(/Não consegui desenhar o PDF aqui/)).toBeInTheDocument();
     // The language being shown travels with it: a translation is a different
     // document, compiled from its own stored LaTeX.
+    expect(await screen.findByTitle(/Currículo: Backend Engineer/)).toHaveAttribute(
+      'src', '/api/resumes/1.pdf?language=en',
+    );
+    // And the file, for a browser that will not draw it either.
     expect(screen.getByRole('link', { name: 'Abra o arquivo' })).toHaveAttribute(
       'href', '/api/resumes/1.pdf?language=en',
     );

@@ -90,7 +90,11 @@ export const resume = (overrides: Partial<ResumeDetail> = {}): ResumeDetail => (
     match_score: 8,
     match_summary: 'O trabalho com Python bate.',
     strengths: ['FastAPI'],
-    gaps: [{ skill: 'Kubernetes', why: 'Você já entrega em Docker; orquestrar é o passo seguinte.' }],
+    gaps: [{
+      skill: 'Kubernetes',
+      kind: 'skill',
+      why: 'Você já entrega em Docker; orquestrar é o passo seguinte.',
+    }],
     coverage: [
       { area: 'Python', required: 9, covered: 8 },
       { area: 'Infra', required: 7, covered: 4 },
