@@ -79,8 +79,8 @@ export interface paths {
          *         string and an expiry, and the buyer never leaves the page. Poll
          *         `/api/checkout/{purchase_id}` while they pay.
          *
-         *         **Card** is charged here too, from the token Appmax JS produced in the
-         *         browser: the answer is `paid` or `refused` and the buyer never leaves. The
+         *         **Card** is charged here too, from the token the provider SDK produced in
+         *         the browser: the answer is `paid` or `refused` and the buyer never leaves. The
          *         card number never reaches this server — the page sends the pan and the CVV
          *         straight to the provider and posts back only a single-use token.
          *
@@ -199,7 +199,53 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Call off a payment nobody made
+         * @description For a buyer who opened a Pix and then changed their mind — switched to a
+         *         card, or closed the page. The charge is cancelled at the provider and the
+         *         purchase is closed here.
+         *
+         *         It matters because an abandoned Pix stays payable. A QR code still sitting
+         *         in somebody's banking app can be paid a day later, after they already paid
+         *         by card: two payments for one plan, the second arriving with nothing
+         *         waiting for it.
+         *
+         *         Answers 200 either way. `cancelled` says this call closed it; `kept` says
+         *         there was nothing to close — already paid, already closed, or not this
+         *         account's. Nothing here is worth failing a request over, and a payment
+         *         that arrived in the meantime stays paid.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    purchase_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What happened to a payment the buyer walked away from. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CheckoutClosed"];
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -2222,19 +2268,63 @@ export interface components {
             providers?: components["schemas"]["SignInProviderModel"][];
         };
         /**
+         * CheckoutClosed
+         * @description What happened to a payment the buyer walked away from.
+         */
+        CheckoutClosed: {
+            /**
+             * Status
+             * @description `cancelled` means the charge is dead at the provider and the purchase is closed. `kept` means there was nothing to close — already paid, already closed, or not this account's — and is not an error.
+             * @enum {string}
+             */
+            status: "cancelled" | "kept";
+        };
+        /**
          * CheckoutRequest
          * @description Buying a plan, with the details the provider scores.
+         *
+         *     Every field is checked here and again in the domain. That is not
+         *     belt-and-braces for its own sake: this layer exists to answer 422 with a
+         *     sentence naming the field, and ``Buyer.problems`` exists so that a caller
+         *     who never goes through this layer is held to the same rules. Deleting
+         *     either one leaves a real gap -- this one loses the message, that one
+         *     loses the guarantee.
+         *
+         *     What is being defended against is mostly not an attacker. It is a CPF
+         *     field that took letters, and every one of those reached a payment
+         *     provider and came back as an error written for whoever integrated the
+         *     API. The attacker's share is the part that says a name may not contain
+         *     control characters or angle brackets: this string is forwarded to a third
+         *     party and printed on a bank statement.
          */
         CheckoutRequest: {
             /**
+             * Card Issuer
+             * @description The issuing bank id from the SDK. Numeric, and optional.
+             * @default
+             */
+            card_issuer: string;
+            /**
+             * Card Method
+             * @description The brand the SDK identified — `master`, `visa`, `elo`. Mercado Pago wants to be told rather than to derive it, and the page already knows because it used the same answer to draw the instalment options. Ignored by providers that do not ask for it.
+             * @default
+             */
+            card_method: string;
+            /**
              * Card Token
-             * @description For `card`: the single-use token Appmax JS produced in the browser. A card number is never accepted on this endpoint — the pan and the CVV go from the page straight to the provider and never reach this server.
+             * @description For `card`: the single-use token the provider SDK produced in the browser. A card number is never accepted on this endpoint — the pan and the CVV go from the page straight to the provider and never reach this server.
              * @default
              */
             card_token: string;
             /**
+             * Device Id
+             * @description The fingerprint the provider security script left in the page. It raises the approval rate and costs nothing to forward; absent is not an error.
+             * @default
+             */
+            device_id: string;
+            /**
              * Document
-             * @description CPF. Both methods ask for it.
+             * @description CPF or CNPJ, with or without punctuation. Both methods ask for it, and the check digits are verified — eleven digits is not a CPF.
              * @default
              */
             document: string;
@@ -2252,7 +2342,7 @@ export interface components {
             installments: number;
             /**
              * Ip
-             * @description The buyer address Appmax JS reported. The provider scores it, and it is not the same as the address this request arrived from when there is a proxy in between. Falls back to the connecting address.
+             * @description The buyer address the page reported. The provider scores it, and it is not the same as the address this request arrived from when there is a proxy in between. Falls back to the connecting address.
              * @default
              */
             ip: string;
@@ -2444,7 +2534,7 @@ export interface components {
          *     ledger alone.
          * @enum {string}
          */
-        CreditReason: "welcome" | "purchase" | "generation" | "refund" | "referral" | "adjustment";
+        CreditReason: "welcome" | "purchase" | "generation" | "refund" | "referral" | "instalment" | "adjustment";
         /**
          * ErrorResponse
          * @description Every failure on this API has this shape.
@@ -2794,6 +2884,45 @@ export interface components {
             has_password: boolean;
         };
         /**
+         * PaymentConfig
+         * @description What the page needs to take a card, and nothing secret.
+         *
+         *     Served with the catalogue rather than from an endpoint of its own: the page
+         *     that lists the plans is the page that opens the checkout, and a second
+         *     request to find out whether the card tab can exist is a second way for the
+         *     two answers to disagree.
+         *
+         *     Everything here is publishable by definition -- it is handed to every
+         *     browser that opens the site. The key that charges money is not in it and
+         *     never leaves the server.
+         */
+        PaymentConfig: {
+            /**
+             * Card Enabled
+             * @description Whether the page can tokenise a card here. False means offer Pix alone: a card form with no SDK behind it collects a number that cannot be charged.
+             * @default false
+             */
+            card_enabled: boolean;
+            /**
+             * Provider
+             * @description Which provider takes the money: `mercadopago`, `appmax`, or empty when none is configured and the checkout grants credits without charging.
+             * @default
+             */
+            provider: string;
+            /**
+             * Public Key
+             * @description The publishable key the provider SDK is initialised with.
+             * @default
+             */
+            public_key: string;
+            /**
+             * Test Mode
+             * @description True on provider test credentials, where an approved payment moves no money.
+             * @default false
+             */
+            test_mode: boolean;
+        };
+        /**
          * PlanList
          * @description The catalogue, and what a generation costs.
          */
@@ -2805,6 +2934,7 @@ export interface components {
              * @default BRL
              */
             currency: string;
+            payment?: components["schemas"]["PaymentConfig"];
             /** Plans */
             plans: components["schemas"]["PlanModel"][];
         };
@@ -2824,6 +2954,18 @@ export interface components {
              * @description The one the page points at.
              */
             highlighted: boolean;
+            /**
+             * Instalment Cents
+             * @description One instalment, in cents: `price_cents` divided by `months`. Sent rather than divided on the page, so the number somebody is quoted and the number the card is charged come from the same place.
+             * @default 0
+             */
+            instalment_cents: number;
+            /**
+             * Months
+             * @description How many monthly grants this plan delivers, and how many card instalments it is charged in. One for a plan bought and delivered at once; twelve for the annual one.
+             * @default 1
+             */
+            months: number;
             /** Name */
             name: string;
             /**
@@ -2838,9 +2980,15 @@ export interface components {
             price_per_resume_cents: number;
             /**
              * Recurring
-             * @description Charged again every month.
+             * @description The credits arrive over time rather than all at once.
              */
             recurring: boolean;
+            /**
+             * Total Credits
+             * @description Everything the plan eventually grants: `credits` times `months`.
+             * @default 0
+             */
+            total_credits: number;
         };
         /**
          * PostingImportRequest
@@ -3191,6 +3339,12 @@ export interface components {
              * @default
              */
             match_summary: string;
+            /**
+             * Odds
+             * @description The chance, out of a hundred, that this application is called for an interview — the sentence above the résumé. A different judgement from `match_score`, which is about how well the page answers the advert: this one weighs the pile it lands on. Zero on a resume generated before this existed, and the page then says nothing rather than "0%".
+             * @default 0
+             */
+            odds: number;
             /** Projects */
             projects?: {
                 [key: string]: unknown;
@@ -3222,6 +3376,11 @@ export interface components {
              */
             summary: string;
             /**
+             * Tips
+             * @description Four to six questions this candidate would ask before applying, answered. Drawn as a two-column FAQ over the page. Empty on a resume generated before this existed.
+             */
+            tips?: components["schemas"]["ResumeTip"][];
+            /**
              * Title
              * @default
              */
@@ -3245,10 +3404,10 @@ export interface components {
             id: string;
             /**
              * Insight Id
-             * @description The reading of the posting this was decided from, when there was one.
+             * @description UUID of the reading this was decided from, when there was one.
              * @default null
              */
-            insight_id: number | null;
+            insight_id: string | null;
             /** Job Posting */
             job_posting: string;
             /**
@@ -3380,6 +3539,27 @@ export interface components {
              * @description Which shape the picker sketches: centered, dense, accent.
              */
             preview: string;
+        };
+        /**
+         * ResumeTip
+         * @description One card of the FAQ printed above the finished page.
+         *
+         *     A question the candidate would ask before sending this application, and the
+         *     answer. Both halves always: the parser drops a pair with either side
+         *     missing, because a heading with nothing under it reads as a card that
+         *     failed to load.
+         */
+        ResumeTip: {
+            /**
+             * Answer
+             * @description Two or three sentences, naming something from this profile or posting.
+             */
+            answer: string;
+            /**
+             * Question
+             * @description As the candidate would ask it, short enough to be a heading.
+             */
+            question: string;
         };
         /**
          * RoadmapStep

@@ -98,21 +98,74 @@ export const resume = (overrides: Partial<ResumeDetail> = {}): ResumeDetail => (
       { area: 'Observabilidade', required: 5, covered: 2 },
       { area: 'Liderança', required: 4, covered: 5 },
     ],
+    odds: 62,
+    tips: [
+      {
+        question: 'O que escrevo na mensagem de candidatura?',
+        answer: 'Abra pelo serviço de cobrança em FastAPI: é o que a vaga pede primeiro.',
+      },
+      {
+        question: 'Vale me candidatar sem Kubernetes?',
+        answer: 'Vale. Diga que orquestra em Docker hoje e que está estudando o próximo passo.',
+      },
+    ],
     provider: 'claude',
     findings: [],
   },
   ...overrides,
 });
 
-export const plans = (): PlanList => ({
+/**
+ * The catalogue, with no payment provider behind it by default.
+ *
+ * That default is the honest one: an instance with no keys configured grants
+ * credits without charging, and its checkout offers Pix alone because there is
+ * nothing to tokenise a card with. A test about the card path says so by
+ * passing `withCard()`, which is also the only place the publishable key
+ * appears -- so a test that forgets it gets the no-provider screen rather than
+ * a card form that silently cannot work.
+ */
+export const plans = (payment: PlanList['payment'] = NO_PAYMENT): PlanList => ({
   credits_per_resume: 1,
   currency: 'BRL',
+  payment,
   plans: [
     { code: 'free', name: 'Teste', credits: 3, price_cents: 0, price_per_resume_cents: 0,
-      blurb: 'Três currículos.', recurring: false, highlighted: false },
+      blurb: 'Três currículos.', recurring: false, months: 1, instalment_cents: 0,
+      total_credits: 3, highlighted: false },
     { code: 'search', name: 'Busca ativa', credits: 50, price_cents: 5990,
-      price_per_resume_cents: 119.8, blurb: 'Uma busca inteira.', recurring: false, highlighted: true },
+      price_per_resume_cents: 119.8, blurb: 'Uma busca inteira.', recurring: false, months: 1,
+      instalment_cents: 5990, total_credits: 50, highlighted: true },
   ],
+});
+
+const NO_PAYMENT: PlanList['payment'] = {
+  provider: '', public_key: '', card_enabled: false, test_mode: false,
+};
+
+/** A deployment that can take a card: a provider, and a key to tokenise with. */
+export const withCard = (
+  overrides: Partial<NonNullable<PlanList['payment']>> = {},
+): PlanList['payment'] => ({
+  provider: 'mercadopago',
+  public_key: 'TEST-public-key',
+  card_enabled: true,
+  test_mode: false,
+  ...overrides,
+});
+
+/**
+ * The annual plan, for the tests that are about it.
+ *
+ * Deliberately not in `plans()`: a shared catalogue that grows a third card
+ * changes what every test clicking "Comprar" is looking at, and a fixture
+ * should not decide that on their behalf.
+ */
+export const annualPlan = () => ({
+  code: 'monthly', name: 'Anual', credits: 40, price_cents: 47880,
+  price_per_resume_cents: 99.75, blurb: 'Quarenta créditos todo mês, durante um ano.',
+  recurring: true, months: 12, instalment_cents: 3990, total_credits: 480,
+  highlighted: false,
 });
 
 export const credits = (overrides: Partial<CreditBalance> = {}): CreditBalance => ({

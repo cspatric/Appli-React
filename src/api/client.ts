@@ -36,6 +36,7 @@ export type ResumeContent = Schemas['ResumeContentModel'];
 export type FidelityFinding = Schemas['FidelityFindingModel'];
 export type ResumeAnnotation = Schemas['ResumeAnnotation'];
 export type SkillGap = Schemas['SkillGap'];
+export type ResumeTip = Schemas['ResumeTip'];
 export type ProfileOverview = Schemas['ProfileOverview'];
 export type ProfileEntry = Schemas['ProfileEntry'];
 export type ProfileProject = Schemas['ProfileProject'];
@@ -64,11 +65,13 @@ export type SavedSection = Schemas['SavedSection'];
 export type Plan = Schemas['PlanModel'];
 export type PlanList = Schemas['PlanList'];
 export type CreditBalance = Schemas['CreditBalance'];
+export type PaymentConfig = Schemas['PaymentConfig'];
 export type ReferralSummary = Schemas['ReferralSummaryModel'];
 export type Invited = Schemas['InvitedModel'];
 export type CreditEntry = Schemas['CreditEntryModel'];
 export type PurchaseResult = Schemas['PurchaseResult'];
 export type CheckoutRequest = Schemas['CheckoutRequest'];
+export type CheckoutClosed = Schemas['CheckoutClosed'];
 export type CheckoutResponse = Schemas['CheckoutResponse'];
 export type CheckoutStatus = Schemas['CheckoutStatus'];
 
@@ -247,7 +250,10 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  posting: (id: number) => request<JobInsight>(`/api/postings/reading/${id}`),
+  // Opaque, like every other id the API hands out: this one was still typed
+  // as a number after the ids became uuids, and nothing called it, so nothing
+  // said so until something did.
+  posting: (id: string) => request<JobInsight>(`/api/postings/reading/${id}`),
 
   /**
    * Opens a link and reads the posting out of the page.
@@ -302,6 +308,10 @@ export const api = {
 
   checkoutStatus: (purchaseId: string) =>
     request<CheckoutStatus>(`/api/checkout/${purchaseId}`),
+
+  /** Call off a payment nobody made. Answers 200 either way — see the route. */
+  closeCheckout: (purchaseId: string) =>
+    request<CheckoutClosed>(`/api/checkout/${purchaseId}`, { method: 'DELETE' }),
 
   buy: (plan: string) =>
     request<PurchaseResult>('/api/credits/purchase', {
