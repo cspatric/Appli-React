@@ -37,6 +37,9 @@ export type FidelityFinding = Schemas['FidelityFindingModel'];
 export type ResumeAnnotation = Schemas['ResumeAnnotation'];
 export type SkillGap = Schemas['SkillGap'];
 export type ResumeTip = Schemas['ResumeTip'];
+export type ProfileQuestion = Schemas['ProfileQuestion'];
+export type ProfileQuestions = Schemas['ProfileQuestions'];
+export type ProfileQuestionsRequest = Schemas['ProfileQuestionsRequest'];
 export type ProfileOverview = Schemas['ProfileOverview'];
 export type ProfileEntry = Schemas['ProfileEntry'];
 export type ProfileProject = Schemas['ProfileProject'];
@@ -246,6 +249,20 @@ export const api = {
    */
   readPosting: (body: Partial<PostingReadingRequest>) =>
     request<JobInsight>('/api/postings/reading', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  /**
+   * What to ask before generating: the things this posting names that the
+   * profile does not mention.
+   *
+   * Answered into the profile, never into the generation request — a résumé may
+   * only claim what the profile backs, and that rule is the whole reason this
+   * exists. An empty list is the usual answer.
+   */
+  profileQuestions: (body: ProfileQuestionsRequest) =>
+    request<ProfileQuestions>('/api/postings/questions', {
       method: 'POST',
       body: JSON.stringify(body),
     }),

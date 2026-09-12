@@ -542,6 +542,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/postings/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What to ask the candidate before writing this resume
+         * @description One call to the price-ordered chain, comparing the posting against what this
+         *         account has written about itself. It answers with the named things the
+         *         posting asks for that the profile does not show, each as a question that can
+         *         be answered yes or no.
+         *
+         *         It exists because a profile is always out of date. The generator may only
+         *         claim what the profile backs, which is what keeps a resume honest and is
+         *         also what costs somebody a job they were qualified for: the posting asks for
+         *         BigQuery, the profile never mentioned it, and the page reports a gap to
+         *         somebody who has used it for years.
+         *
+         *         A yes belongs in the profile, not in the generation request. Write it with
+         *         `PUT /api/profile/skills` before generating, and the resume picks it up the
+         *         way it picks up everything else about this person. Nothing here reaches the
+         *         generator by itself.
+         *
+         *         An empty list is the usual answer and a complete one. So is the answer when
+         *         no small model is configured: asking is an improvement on the way to a
+         *         resume, never a gate in front of one.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProfileQuestionsRequest"];
+                };
+            };
+            responses: {
+                /** @description What to ask, or nothing. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfileQuestions"];
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Every failure on this API has this shape. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/postings/reading": {
         parameters: {
             query?: never;
@@ -3164,6 +3252,63 @@ export interface components {
             technologies?: string[];
             /** Title */
             title: string;
+        };
+        /**
+         * ProfileQuestion
+         * @description One thing the posting asks for that the profile does not mention.
+         *
+         *     Asked before the résumé is written, and answered into the profile: a yes
+         *     puts `skill` where every other fact about this person lives, which is the
+         *     only place the generator may take a claim from.
+         */
+        ProfileQuestion: {
+            /**
+             * Family
+             * @description Which group of skills it would join in the profile. Empty when the model did not say.
+             * @default
+             */
+            family: string;
+            /**
+             * Question
+             * @description One sentence, answerable yes or no, in the language asked for.
+             */
+            question: string;
+            /**
+             * Skill
+             * @description The thing itself, named as the posting names it.
+             */
+            skill: string;
+        };
+        /**
+         * ProfileQuestions
+         * @description What to ask, or nothing.
+         *
+         *     An empty list is a complete answer and the common one: it means the profile
+         *     already covers what this posting names, and the generator has everything it
+         *     needs. It is also what comes back when no small model is configured, so a
+         *     deployment without one simply never asks.
+         */
+        ProfileQuestions: {
+            /** Questions */
+            questions?: components["schemas"]["ProfileQuestion"][];
+        };
+        /**
+         * ProfileQuestionsRequest
+         * @description A posting to compare against the profile, before generating from it.
+         */
+        ProfileQuestionsRequest: {
+            /**
+             * Job Posting
+             * @description The full text of the posting, as it will be sent to generate.
+             */
+            job_posting: string;
+            /**
+             * Language
+             * @description Language the questions are written in.
+             * @default en
+             * @enum {string}
+             */
+            language: "pt" | "en" | "es";
         };
         /**
          * ProfileSectionUpdate
