@@ -563,6 +563,9 @@ function Shell() {
             // on unknown would block a full profile on a slow connection.
             profileEmpty={Boolean(profile) && !hasMaterial(profile!)}
             onFillProfile={() => navigate('profile')}
+            // The quiz before a generation can add a skill somebody confirmed
+            // they have; the page that shows the profile has to hear about it.
+            onProfileChanged={reloadProfile}
             onBuy={() => navigate('plans')}
           />
         )}

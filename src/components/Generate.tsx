@@ -47,6 +47,7 @@ import { PastePosting } from './PastePosting';
 import { PostingLink } from './PostingLink';
 import { ProfileEmpty } from './ProfileEmpty';
 import { ResumeResult } from './ResumeResult';
+import { SkillQuiz } from './SkillQuiz';
 import { TemplateExample } from './TemplateExample';
 import { TemplatePicker, type CatalogueState } from './TemplatePicker';
 
@@ -86,6 +87,8 @@ interface Props {
   profileEmpty: boolean;
   /** Takes somebody to "Sobre mim", which is the only thing to do about it. */
   onFillProfile: () => void;
+  /** The quiz wrote a skill into the profile, so whoever holds it should reread. */
+  onProfileChanged?: () => void;
 }
 
 export function Generate({
@@ -100,6 +103,7 @@ export function Generate({
   onBuy,
   profileEmpty,
   onFillProfile,
+  onProfileChanged,
 }: Props) {
   const { t, locale } = useI18n();
   const [templates, setTemplates] = useState<ResumeTemplate[]>([]);
@@ -154,6 +158,9 @@ export function Generate({
   // credits should: the flag is cleared when the balance stops being empty.
   const [toastGone, setToastGone] = useState(false);
   const [needsProfile, setNeedsProfile] = useState(false);
+  //: The request somebody pressed the button for, waiting on the questions
+  //: that might improve it. Null except while the quiz is open.
+  const [asked, setAsked] = useState<GenerationRequest | null>(null);
   const { open: reopen } = generation;
 
   // Opening a past generation fills the form with what produced it, layout
@@ -393,7 +400,11 @@ export function Generate({
               return;
             }
 
-            void generation.generate(payload);
+            // The questions first, and the generation after them. Held here
+            // rather than sent: what somebody answers can change the profile
+            // the résumé is written from, so the request has to be made after
+            // the answers are in. See `SkillQuiz`.
+            setAsked(payload);
           }}
         />
 
@@ -402,6 +413,18 @@ export function Generate({
 
       {needsProfile && (
         <ProfileEmpty onClose={() => setNeedsProfile(false)} onFillIn={onFillProfile} />
+      )}
+
+      {asked && (
+        <SkillQuiz
+          posting={asked.job_posting}
+          onSaved={onProfileChanged}
+          onDone={() => {
+            const payload = asked;
+            setAsked(null);
+            void generation.generate(payload);
+          }}
+        />
       )}
 
       {generation.phase === 'working' && <Generating />}

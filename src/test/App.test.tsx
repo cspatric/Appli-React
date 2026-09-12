@@ -1423,6 +1423,95 @@ describe('gerar currículo', () => {
     expect(missing.getByRole('button', { name: 'Adicionar ao roadmap' })).toBeInTheDocument();
   });
 
+  it('asks about what the posting names and the profile does not, before spending the credit', async () => {
+    // The bug this exists for is not a bug in the model: somebody has used
+    // BigQuery for years and never wrote it down, so the page reported a gap
+    // and the résumé led with something weaker. The questions come between the
+    // button and the generation, and a yes goes into the profile — never
+    // straight into the request, because a résumé may only claim what the
+    // profile backs.
+    withApi();
+    const asked = vi.spyOn(api, 'profileQuestions').mockResolvedValue({
+      questions: [
+        { skill: 'BigQuery', question: 'Você já trabalhou com BigQuery?', family: 'Dados' },
+        { skill: 'jQuery', question: 'Você já trabalhou com jQuery?', family: 'Backend' },
+      ],
+    });
+    const saved = vi.spyOn(api, 'saveProfileSection').mockResolvedValue({
+      section: 'skills', saved: 2,
+    });
+    const generate = vi.spyOn(api, 'generate').mockResolvedValue({
+      id: '1', status: 'ready', error: null,
+    });
+    vi.spyOn(api, 'resume').mockResolvedValue(resume());
+    const user = userEvent.setup();
+
+    render(<App />);
+    const form = await goToForm(user, 'Compacto');
+    await paste(user);
+    await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
+
+    // One question at a time, and nothing generated yet.
+    await user.click(await screen.findByRole('button', { name: 'Sim, tenho' }));
+    expect(generate).not.toHaveBeenCalled();
+
+    expect(await screen.findByText('Você já trabalhou com jQuery?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Não tenho' }));
+
+    // The summary says what is about to be written into the profile.
+    await user.click(await screen.findByRole('button', { name: 'Ok, gerar currículo' }));
+
+    // The yes joined the family the question named, beside what was already in
+    // it; the no did not.
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    const families = saved.mock.calls[0]![1].skills ?? [];
+    expect(families).toContainEqual({ label: 'Dados', technologies: 'BigQuery' });
+    expect(JSON.stringify(families)).not.toContain('jQuery');
+
+    // And only then is the credit spent.
+    await waitFor(() => expect(generate).toHaveBeenCalled());
+    expect(asked).toHaveBeenCalledWith({ job_posting: 'x'.repeat(60), language: 'pt' });
+  }, 20000);
+
+  it('and when it has nothing to ask, generates without a word', async () => {
+    // The usual answer. A modal that opens to say "no questions" would be a
+    // step added to every generation to report that a step was not needed.
+    withApi();
+    vi.spyOn(api, 'profileQuestions').mockResolvedValue({ questions: [] });
+    const generate = vi.spyOn(api, 'generate').mockResolvedValue({
+      id: '1', status: 'ready', error: null,
+    });
+    vi.spyOn(api, 'resume').mockResolvedValue(resume());
+    const user = userEvent.setup();
+
+    render(<App />);
+    const form = await goToForm(user, 'Compacto');
+    await paste(user);
+    await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
+
+    await waitFor(() => expect(generate).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Sim, tenho' })).not.toBeInTheDocument();
+  }, 20000);
+
+  it('and generates anyway when nothing could answer', async () => {
+    // Never a gate: the quiz is an improvement on the way to the thing somebody
+    // pressed the button for, and an improvement that can block it is a bug.
+    withApi();
+    vi.spyOn(api, 'profileQuestions').mockRejectedValue(new ApiError(503, 'No model.'));
+    const generate = vi.spyOn(api, 'generate').mockResolvedValue({
+      id: '1', status: 'ready', error: null,
+    });
+    vi.spyOn(api, 'resume').mockResolvedValue(resume());
+    const user = userEvent.setup();
+
+    render(<App />);
+    const form = await goToForm(user, 'Compacto');
+    await paste(user);
+    await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
+
+    await waitFor(() => expect(generate).toHaveBeenCalled());
+  }, 20000);
+
   it('opens with the chance of getting through, and the questions to settle first', async () => {
     // Both are read before the résumé itself. Somebody on this screen has a
     // finished document and one question — is this worth sending — and the

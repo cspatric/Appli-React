@@ -4241,3 +4241,24 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
 
 /* Bigger where the name is the only thing on the row. */
 .wordmark.is-large { font-size: 22px; letter-spacing: -.05em; }
+
+/* --- The questions before a résumé is written -------------------------- */
+
+.quiz { display: grid; gap: 2px; }
+.quiz h2 { font-size: 19px; line-height: 1.3; }
+.quiz .muted { font-size: 13px; margin-top: 6px; }
+.quiz-count {
+  font-size: 11.5px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--accent-strong); margin-bottom: 4px;
+}
+.quiz-answers { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.quiz-answers .button { min-width: 120px; justify-content: center; }
+.quiz-kept { margin-top: 12px; }
+/* Last, quiet, and always there: a question somebody does not want to answer
+   should cost one press to leave, not a decision about which button is safe. */
+.quiz-skip {
+  justify-self: start; margin-top: 14px;
+  background: none; border: 0; padding: 0;
+  color: var(--ink-faint); font-size: 12.5px; text-decoration: underline;
+}
+.quiz-skip:hover { color: var(--ink-soft); }
