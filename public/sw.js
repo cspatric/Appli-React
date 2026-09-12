@@ -24,7 +24,12 @@
  * profile, and no cold-start gain is worth that.
  */
 
-const VERSION = 'v1';
+// Bumped on a deploy whose old caches must not survive it. The names below
+// carry it, and `activate` deletes every cache that is not one of them — so a
+// browser holding a bundle from before the bump drops it instead of serving it
+// for another week. It is one character of housekeeping and it is the only
+// thing here that can be *made* to happen from the server side.
+const VERSION = 'v2';
 const SHELL = `shell-${VERSION}`;
 const BUNDLE = `bundle-${VERSION}`;
 
