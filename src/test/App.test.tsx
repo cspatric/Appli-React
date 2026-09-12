@@ -1451,15 +1451,30 @@ describe('gerar currículo', () => {
     await paste(user);
     await user.click(form.getByRole('button', { name: 'Gerar currículo' }));
 
-    // One question at a time, and nothing generated yet.
-    await user.click(await screen.findByRole('button', { name: 'Sim, tenho' }));
-    expect(generate).not.toHaveBeenCalled();
+    // Scoped to the popup: the page behind it has a "Voltar" of its own, in
+    // the breadcrumb.
+    const quiz = within(await screen.findByRole('dialog', { name: 'Antes de gerar' }));
 
-    expect(await screen.findByText('Você já trabalhou com jQuery?')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Não tenho' }));
+    // Chosen, then confirmed: pressing an answer used to jump straight on,
+    // which left nowhere to notice a misread question.
+    await user.click(await quiz.findByRole('button', { name: 'Sim, tenho' }));
+    expect(generate).not.toHaveBeenCalled();
+    expect(quiz.getByText('Você já trabalhou com BigQuery?')).toBeInTheDocument();
+
+    await user.click(quiz.getByRole('button', { name: 'Confirmar' }));
+    expect(await quiz.findByText('Você já trabalhou com jQuery?')).toBeInTheDocument();
+
+    // And back, to the answer that was already given: it is still there.
+    await user.click(quiz.getByRole('button', { name: 'Voltar' }));
+    expect(await quiz.findByRole('button', { name: 'Sim, tenho', pressed: true }))
+      .toBeInTheDocument();
+
+    await user.click(quiz.getByRole('button', { name: 'Confirmar' }));
+    await user.click(await quiz.findByRole('button', { name: 'Não tenho' }));
+    await user.click(quiz.getByRole('button', { name: 'Terminar' }));
 
     // The summary says what is about to be written into the profile.
-    await user.click(await screen.findByRole('button', { name: 'Ok, gerar currículo' }));
+    await user.click(await quiz.findByRole('button', { name: 'Ok, gerar currículo' }));
 
     // The yes joined the family the question named, beside what was already in
     // it; the no did not.

@@ -47,7 +47,13 @@ export function SkillQuiz({ posting, onDone, onSaved }: Props) {
   const [stage, setStage] = useState<Stage>('asking');
   const [questions, setQuestions] = useState<ProfileQuestion[]>([]);
   const [at, setAt] = useState(0);
-  const [yes, setYes] = useState<ProfileQuestion[]>([]);
+  //: One entry per question, by position. Kept rather than accumulated into a
+  //: list of yeses, because a step that can be walked back has to be able to
+  //: show what was chosen last time and to change it.
+  const [answers, setAnswers] = useState<(boolean | undefined)[]>([]);
+  //: Which way the last move went, so the card arrives from the side it came
+  //: from. See `.quiz-step` in the stylesheet.
+  const [back, setBack] = useState(false);
   //: So a slow answer to a quiz somebody has already left cannot reopen it.
   const alive = useRef(true);
   //: Held in a ref because the parent rebuilds it on every render, and this
@@ -83,17 +89,45 @@ export function SkillQuiz({ posting, onDone, onSaved }: Props) {
       });
   }, [posting, locale]);
 
-  const answer = useCallback(
+  /** Choose, without moving. Confirming is what moves. */
+  const choose = useCallback(
     (has: boolean) => {
-      const question = questions[at];
+      setAnswers((kept) => {
+        const next = [...kept];
+        next[at] = has;
 
-      if (has && question) setYes((kept) => [...kept, question]);
-
-      if (at + 1 < questions.length) setAt(at + 1);
-      else setStage('done');
+        return next;
+      });
     },
-    [at, questions],
+    [at],
   );
+
+  const forward = useCallback(() => {
+    setBack(false);
+
+    if (at + 1 < questions.length) setAt(at + 1);
+    else setStage('done');
+  }, [at, questions.length]);
+
+  const backward = useCallback(() => {
+    setBack(true);
+
+    // From the summary, back is the last question again; from the first
+    // question there is nothing behind, and the way out is the skip.
+    if (stage === 'done') {
+      setStage('answering');
+      setAt(Math.max(0, questions.length - 1));
+
+      return;
+    }
+
+    setAt((position) => Math.max(0, position - 1));
+  }, [stage, questions.length]);
+
+  //: What was said yes to, in the order it was asked. Derived rather than
+  //: kept: an answer that can be changed twice would otherwise be counted
+  //: twice, which is how somebody ends up with "React, React" in a profile.
+  const yes = questions.filter((_, index) => answers[index] === true);
 
   /** Write the yeses into the profile's skill families, then generate. */
   const keep = useCallback(async () => {
@@ -166,15 +200,63 @@ export function SkillQuiz({ posting, onDone, onSaved }: Props) {
             <span className="quiz-count">
               {t('quiz.step', { step: at + 1, total: questions.length })}
             </span>
-            <h2>{question.question}</h2>
-            <p className="muted">{t('quiz.why')}</p>
+            {/* The bar moves between questions, so the step reads as travel
+                through a short list rather than as the card blinking. */}
+            <div className="quiz-progress" aria-hidden="true">
+              <span style={{ width: `${((at + 1) / questions.length) * 100}%` }} />
+            </div>
 
-            <div className="quiz-answers">
-              <button type="button" className="button primary" onClick={() => answer(true)}>
-                {t('quiz.yes')}
+            {/* Keyed by position, so React builds a new element per question
+                and the arrival animation plays again. Without the key it is
+                the same node with new text in it, which is the blink. */}
+            <div className={`quiz-step${back ? ' is-back' : ''}`} key={at}>
+              <h2>{question.question}</h2>
+              <p className="muted">{t('quiz.why')}</p>
+
+              {/* Chosen, not submitted. Pressing yes used to jump straight to
+                  the next question, which left nowhere to notice a misread
+                  question and no way back from one. */}
+              <div className="quiz-choices" role="group" aria-label={question.question}>
+                <button
+                  type="button"
+                  className={`quiz-choice${answers[at] === true ? ' is-on' : ''}`}
+                  aria-pressed={answers[at] === true}
+                  onClick={() => choose(true)}
+                >
+                  {t('quiz.yes')}
+                </button>
+                <button
+                  type="button"
+                  className={`quiz-choice${answers[at] === false ? ' is-on' : ''}`}
+                  aria-pressed={answers[at] === false}
+                  onClick={() => choose(false)}
+                >
+                  {t('quiz.no')}
+                </button>
+              </div>
+            </div>
+
+            <div className="quiz-actions">
+              <button
+                type="button"
+                className="button ghost small"
+                disabled={at === 0}
+                onClick={backward}
+              >
+                {t('quiz.back')}
               </button>
-              <button type="button" className="button ghost" onClick={() => answer(false)}>
-                {t('quiz.no')}
+
+              <span className="quiz-spacer" />
+
+              <button
+                type="button"
+                className="button primary small"
+                // Nothing to confirm until something is chosen: a next button
+                // that silently means "no" answers the question for somebody.
+                disabled={answers[at] === undefined}
+                onClick={forward}
+              >
+                {t(at + 1 < questions.length ? 'quiz.confirm' : 'quiz.finish')}
               </button>
             </div>
 
@@ -187,7 +269,7 @@ export function SkillQuiz({ posting, onDone, onSaved }: Props) {
         )}
 
         {(stage === 'done' || stage === 'saving') && (
-          <>
+          <div className={`quiz-step${back ? ' is-back' : ''}`}>
             <h2>{yes.length > 0 ? t('quiz.adding') : t('quiz.nothingToAdd')}</h2>
 
             {yes.length > 0 && (
@@ -203,7 +285,18 @@ export function SkillQuiz({ posting, onDone, onSaved }: Props) {
               </>
             )}
 
-            <div className="quiz-answers">
+            <div className="quiz-actions">
+              <button
+                type="button"
+                className="button ghost small"
+                disabled={stage === 'saving' || questions.length === 0}
+                onClick={backward}
+              >
+                {t('quiz.back')}
+              </button>
+
+              <span className="quiz-spacer" />
+
               <button
                 type="button"
                 className="button primary"
@@ -213,7 +306,7 @@ export function SkillQuiz({ posting, onDone, onSaved }: Props) {
                 {t(stage === 'saving' ? 'quiz.saving' : 'quiz.generate')}
               </button>
             </div>
-          </>
+          </div>
         )}
       </section>
     </Modal>

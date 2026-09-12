@@ -4251,8 +4251,64 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
   font-size: 11.5px; font-weight: 600; letter-spacing: .04em;
   text-transform: uppercase; color: var(--accent-strong); margin-bottom: 4px;
 }
+/* One question arriving as the last one leaves.
+ *
+ * Keyed by position in the component, so each question is a new element and
+ * this plays again — the card used to swap its text in place, which is the
+ * blink. It comes from the side it was travelled to: forward from the right,
+ * back from the left, which is the only cue that says "back" without a word.
+ *
+ * A floor under the height, because two questions are rarely the same length
+ * and a card that resizes under the pointer moves the buttons out from under
+ * it. */
+.quiz-step { min-height: 148px; animation: quiz-forward .24s cubic-bezier(.2, .8, .3, 1); }
+.quiz-step.is-back { animation-name: quiz-back; }
+
+@keyframes quiz-forward {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes quiz-back {
+  from { opacity: 0; transform: translateX(-18px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* How far along, as a bar rather than only as "2 of 5". */
+.quiz-progress {
+  height: 3px; margin: 8px 0 14px; border-radius: 999px; overflow: hidden;
+  background: var(--surface-sunken);
+}
+.quiz-progress span {
+  display: block; height: 100%; border-radius: 999px;
+  background: var(--accent);
+  transition: width .3s cubic-bezier(.2, .8, .3, 1);
+}
+
+/* The two answers, as things that can be chosen and changed rather than as
+   two buttons that both leave the screen. */
+.quiz-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.quiz-choice {
+  flex: 1; min-width: 130px; padding: 13px 16px;
+  background: var(--on-card); color: var(--ink);
+  border: 1px solid var(--pane-edge-soft); border-radius: var(--radius-sm);
+  font: inherit; font-size: 14px; font-weight: 560; text-align: center;
+}
+.quiz-choice:hover { background: var(--on-card-hover); }
+.quiz-choice.is-on {
+  background: var(--accent-wash); color: var(--accent-strong);
+  border-color: rgba(124, 58, 237, .42);
+  box-shadow: 0 0 0 1px rgba(124, 58, 237, .28) inset;
+}
+
+.quiz-actions { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+.quiz-spacer { flex: 1; }
 .quiz-answers { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .quiz-answers .button { min-width: 120px; justify-content: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .quiz-step { animation: none; }
+  .quiz-progress span { transition: none; }
+}
 .quiz-kept { margin-top: 12px; }
 /* Last, quiet, and always there: a question somebody does not want to answer
    should cost one press to leave, not a decision about which button is safe. */
