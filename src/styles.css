@@ -4318,3 +4318,17 @@ label .faint svg { vertical-align: -2px; margin-right: 3px; }
   color: var(--ink-faint); font-size: 12.5px; text-decoration: underline;
 }
 .quiz-skip:hover { color: var(--ink-soft); }
+
+/* The page has been replaced on the server while this tab stayed open.
+   Above the install offer and quieter than an error: nothing is broken, it is
+   simply not the newest. See `useNewVersion`. */
+.new-version {
+  position: sticky; bottom: 0; z-index: 21;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  margin: 0 18px calc(14px + env(safe-area-inset-bottom));
+  padding: 11px 14px;
+  background: var(--pane-menu);
+  border: 1px solid var(--pane-edge); border-radius: var(--radius-sm);
+  box-shadow: 0 12px 34px rgba(12, 10, 26, .16);
+  font-size: 13px; color: var(--ink-soft);
+}

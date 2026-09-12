@@ -24,6 +24,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import type { Section } from '../sections';
 import { HelpDialog } from './HelpDialog';
+import { useNewVersion } from '../hooks/useNewVersion';
+import { useT } from '../i18n';
 import { InstallBanner } from './Install';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -74,8 +76,11 @@ export function Layout({
 
   // Only means anything narrow, where the sidebar is a drawer over the page.
   const [menuOpen, setMenuOpen] = useState(false);
+  const t = useT();
   const [helping, setHelping] = useState(false);
   const install = useInstall();
+  //: A deploy happened while this tab was open. See `useNewVersion`.
+  const stale = useNewVersion();
 
   useEffect(() => {
     try {
@@ -121,6 +126,19 @@ export function Layout({
         <main className="main" key={section}>
           {children}
         </main>
+
+        {/* Above the install banner, because it is the more urgent of the two
+            and because somebody who ignores it goes on using a page that no
+            longer matches the one being deployed. Not a reload of its own:
+            they may be halfway through pasting a vacancy. */}
+        {stale && (
+          <div className="new-version" role="status">
+            <span>{t('common.newVersion')}</span>
+            <button type="button" className="button primary small" onClick={() => window.location.reload()}>
+              {t('common.reload')}
+            </button>
+          </div>
+        )}
 
         <InstallBanner install={install} />
       </div>

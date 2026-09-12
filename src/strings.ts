@@ -269,6 +269,8 @@ extend({
     'result.openFile': 'Abra o arquivo',
     'result.whyItLooks': 'Por que ficou assim',
     // The questions asked between pressing generate and the résumé arriving.
+    'common.newVersion': 'Saiu uma versão nova do Appli.',
+    'common.reload': 'Recarregar',
     'quiz.label': 'Antes de gerar',
     'quiz.preparing': 'Um instante',
     'quiz.preparing.note': 'Estou vendo o que esta vaga pede e o seu perfil ainda não conta.',
@@ -799,6 +801,8 @@ extend({
     'result.openFile': 'Open the file',
     'result.whyItLooks': 'Why it reads this way',
     // The questions asked between pressing generate and the résumé arriving.
+    'common.newVersion': 'A new version of Appli is out.',
+    'common.reload': 'Reload',
     'quiz.label': 'Before generating',
     'quiz.preparing': 'One moment',
     'quiz.preparing.note': 'Working out what this posting asks for that your profile does not mention.',
@@ -1324,6 +1328,8 @@ extend({
     'result.openFile': 'Abre el archivo',
     'result.whyItLooks': 'Por qué quedó así',
     // The questions asked between pressing generate and the résumé arriving.
+    'common.newVersion': 'Salió una versión nueva de Appli.',
+    'common.reload': 'Recargar',
     'quiz.label': 'Antes de generar',
     'quiz.preparing': 'Un momento',
     'quiz.preparing.note': 'Estoy viendo qué pide esta vacante y tu perfil todavía no cuenta.',
